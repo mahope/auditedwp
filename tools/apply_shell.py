@@ -375,10 +375,14 @@ def _blob_reader():
 
 
 def _read_blobs(proc, specs):
-    proc.stdin.write(b"".join(s.encode() + b"\n" for s in specs))
-    proc.stdin.flush()
+    # Én forespørgsel ad gangen: skrives alle specs først, fylder git stdout-
+    # pipen mens vi stadig skriver til stdin, og begge processer venter på
+    # hinanden for evigt (set lokalt med git 2.43 på en commit der rører alle
+    # sider). Skriv én linje, læs dens svar, så kan ingen pipe løbe fuld.
     out = {}
     for s in specs:
+        proc.stdin.write(s.encode() + b"\n")
+        proc.stdin.flush()
         head = proc.stdout.readline().split()
         if len(head) < 3 or head[1] != b"blob":
             out[s] = None  # rod-commit, tilføjet fil eller slettet sti
