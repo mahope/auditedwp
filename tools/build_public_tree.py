@@ -117,57 +117,115 @@ REQUIRED = (
     "_redirects",
 )
 
-# Plausible (analytics.holstjensen.eu, cookieløs, EU-hostet) sættes ind i
-# <head> på hver publiceret side her i bygget og ikke i site/. Grunden er
-# at hermes-passiv læser site/deskuptime/ og site/assets/ direkte ind i
-# deskuptime.com, som har sit eget Plausible-site. Lå scriptet i kilden,
-# ville deskuptime.com tælle sine besøg som eucomplypro.com. Nye sider får
-# det automatisk, fordi alt HTML i det publicerede træ går igennem her.
-# CE-scriptet kræver init-kaldet ved siden af, ellers sendes intet.
-PLAUSIBLE_SRC = "https://analytics.holstjensen.eu/js/pa-X_LLzQW6nZX70uQN8qAyA.js"
-PLAUSIBLE_INIT = (
-    "<script>window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},"
-    "plausible.init=plausible.init||function(i){plausible.o=i||{}};plausible.init()</script>\n"
+# Umami (stats.mahoje.dk, selvhostet, cookieløs, EU) sættes ind i <head> på
+# hver publiceret side her i bygget og ikke i site/. Grunden er at
+# hermes-passiv læser site/deskuptime/ og site/assets/ direkte ind i
+# deskuptime.com, som har sit eget Umami-site. Lå scriptet i kilden, ville
+# deskuptime.com tælle sine besøg som eucomplypro.com. Nye sider får det
+# automatisk, fordi alt HTML i det publicerede træ går igennem her.
+# Website-id'et er offentligt. `data-domains` holder forhåndsvisninger og
+# lokale kørsler ude af tallene. Umami har ingen init-stub: scriptet sender
+# selv sidevisningen. Hændelserne (udgående links, filhentninger, formularer)
+# kommer fra assets/site-events.js, som er en fil fordi det er den, CSP'en og
+# cachen kender.
+#
+# Umami gemmer hele querystrengen. `umamiBeforeSend` skærer den ned til utm_*
+# og ref før noget forlader browseren, gør referreren til sti (egen vært) eller
+# origin + sti og dropper en gentagen sidevisning af samme sti (Umami tæller
+# også replaceState). Den er et inline-script med vilje: en fil kan blive
+# blokeret eller ikke indlæst, og så sender trackeren querystrengen som den er.
+# CSP'en tillader inline-scripts. Funktionen skal stå præcis som her; porten
+# `check_analytics.py` kører den.
+UMAMI_SRC = "https://stats.mahoje.dk/s.js"
+UMAMI_WEBSITE_ID = "9a366f4b-1fa7-4147-9e2d-1527617bf470"
+UMAMI_DOMAIN = "eucomplypro.com"
+UMAMI_EVENTS_SRC = "/assets/site-events.js"
+UMAMI_BEFORE_SEND = """(function () {
+  var last = null;
+  window.umamiBeforeSend = function (type, payload) {
+    try {
+      var u = new URL(payload.url, location.origin), keep = new URLSearchParams();
+      u.searchParams.forEach(function (v, k) { if (/^utm_/i.test(k) || k.toLowerCase() === 'ref') keep.set(k, v); });
+      var q = keep.toString();
+      payload.url = u.pathname + (q ? '?' + q : '');
+    } catch (e) { return false; }
+    if (payload.referrer) {
+      try {
+        var r = new URL(payload.referrer, location.origin);
+        payload.referrer = r.origin === location.origin ? r.pathname : r.origin + r.pathname;
+      } catch (e) { delete payload.referrer; }
+    }
+    if (!payload.name) { if (payload.url === last) return false; last = payload.url; }
+    return payload;
+  };
+})();"""
+UMAMI_SCRUB = f"<script>\n{UMAMI_BEFORE_SEND}\n</script>\n"
+UMAMI_LOADER = (
+    f'<script defer src="{UMAMI_SRC}" data-website-id="{UMAMI_WEBSITE_ID}" '
+    f'data-domains="{UMAMI_DOMAIN}" data-before-send="umamiBeforeSend"></script>\n'
 )
-PLAUSIBLE_TAG = f'<script async src="{PLAUSIBLE_SRC}"></script>\n' + PLAUSIBLE_INIT
+UMAMI_EVENTS = f'<script defer src="{UMAMI_EVENTS_SRC}"></script>\n'
+UMAMI_TAG = UMAMI_SCRUB + UMAMI_LOADER + UMAMI_EVENTS
 HEAD_END = re.compile(r"</head>", re.I)
 
-# Kun **kørende** kode tæller som tag. Adgangen måles på hele taggen —
-# loaderen *og* init-kallet — fordi hver af dem kan være der uden den anden,
-# og kun sammen sender de et pageview:
+# Kun **kørende** kode tæller som tag. Adgangen måles på selve `<script>`-tagget
+# med dette sites website-id, ikke på URL'en i teksten:
 #
-#   - loader uden init: `plausible.q` fyldes, men afsendes aldrig.
 #   - URL nævnt i prosa eller et kodeblok: slår *injektionen* fra, fordi
 #     betingelsen nedenfor så er sand. Siden får ingen tag, og læses som
 #     "besøgende der ikke blev talt" — præcis den læsning porten
 #     `check_analytics.py` findes for at forhindre.
+#   - et tag med et andet website-id tæller ikke: besøgene ville havne på et
+#     andet site.
 LOADER_RE = re.compile(
-    r"<script\b[^>]*\basync\b[^>]*\bsrc=[\"']" + re.escape(PLAUSIBLE_SRC) + r"[\"']",
+    r"<script\b[^>]*\bsrc=[\"']" + re.escape(UMAMI_SRC) + r"[\"'][^>]*\bdata-website-id=[\"']"
+    + re.escape(UMAMI_WEBSITE_ID) + r"[\"']",
     re.I,
 )
-INIT_RE = re.compile(r"plausible\.init\s*\(", re.I)
+EVENTS_RE = re.compile(r"<script\b[^>]*\bsrc=[\"']" + re.escape(UMAMI_EVENTS_SRC) + r"[\"']", re.I)
+# Scrubberen tæller kun som et inline-script der *tildeler* funktionen.
+SCRUB_RE = re.compile(r"<script>[^<]*window\.umamiBeforeSend\s*=\s*function", re.I)
+BEFORE_SEND_ATTR_RE = re.compile(r"\bdata-before-send=[\"']umamiBeforeSend[\"']")
 
 
 def has_analytics(html: str) -> bool:
-    """True når siden faktisk kører taggen — loader og init-kald begge."""
-    return bool(LOADER_RE.search(html)) and bool(INIT_RE.search(html))
+    """True når siden faktisk kører taggen: scrubber FØR tracker (med attributten), og hændelsesfil."""
+    loader = LOADER_RE.search(html)
+    scrub = SCRUB_RE.search(html)
+    if not (loader and scrub and EVENTS_RE.search(html)):
+        return False
+    opening = html[loader.start():html.find(">", loader.start())]
+    return bool(BEFORE_SEND_ATTR_RE.search(opening)) and scrub.start() < loader.start()
+
+
+def _remove(html: str, regex: "re.Pattern[str]") -> str:
+    """Slet det `<script>…</script>`-tag (og dets linjeskift), som regex rammer. Intet tag: uændret."""
+    found = regex.search(html)
+    if not found:
+        return html
+    start = html.rfind("<script", 0, found.end())
+    close = html.find("</script>", found.end())
+    if close == -1:
+        return html
+    end = close + len("</script>")
+    if html[end:end + 1] == "\n":
+        end += 1
+    return html[:start] + html[end:]
 
 
 def with_analytics(html: str) -> str:
-    """Sæt Plausible ind lige før </head>. Sider uden <head> (partials) røres ikke.
+    """Sæt Umami ind lige før </head>. Sider uden <head> (partials) røres ikke.
 
-    Idempotent på den **kørende** tag, ikke på URL-strengen. Så en side der
+    Idempotent på de **kørende** tags, ikke på URL-strengen. Så en side der
     nævner scriptet i en artikel om analytics stadig får sin egen tag, og en
-    side med en halv tag (loader uden init) får den manglende halv.
+    side med kun nogle af de tre tags (eller dem i den forkerte rækkefølge)
+    får dem erstattet af hele sættet. Scrubberen står altid foran trackeren.
     """
-    if not HEAD_END.search(html):
+    if not HEAD_END.search(html) or has_analytics(html):
         return html
-    if not LOADER_RE.search(html):
-        return HEAD_END.sub(lambda m: PLAUSIBLE_TAG + m.group(0), html, count=1)
-    if not INIT_RE.search(html):
-        head_end = HEAD_END.search(html)
-        return html[: head_end.start()] + PLAUSIBLE_INIT + html[head_end.start() :]
-    return html
+    for regex in (SCRUB_RE, LOADER_RE, EVENTS_RE):
+        html = _remove(html, regex)
+    return HEAD_END.sub(lambda m: UMAMI_TAG + m.group(0), html, count=1)
 
 
 # Også inde i en godkendt mappe er der interne filer. Navnene her er nævnt

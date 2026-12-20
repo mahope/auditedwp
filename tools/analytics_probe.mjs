@@ -1,99 +1,125 @@
 #!/usr/bin/env node
 // Kør den analytics-tag, der faktisk ligger i den publicerede side, i en
-// stubbet DOM, og fortæl om der sendes et pageview-event.
+// stubbet DOM, og fortæl hvad den sender.
 //
-// Det her findes, fordi taggen *ser* rigtig ud og alligevel kan sende
-// intet: Plausible-proxy-scriptet definerer selv sit endpoint og sit
-// domæne og kalder sig kun op, hvis `plausible.o` findes. Det `o` sættes
-// af inline-stubben, og om det overlever afhænger af om det eksterne
-// `async`-script nåede at køre før eller efter stubben. Begge rækkefølger
-// er mulige i en rigtig browser, så begge må give præcis ét pageview.
+// Det her findes, fordi taggen *ser* rigtig ud og alligevel kan sende intet
+// eller sende for meget: Umami sender hele querystrengen, og trackeren har
+// ingen kø før den er hentet. Siden har derfor tre dele, der skal virke
+// sammen, og som ingen af dem kan dømmes ud fra kilden alene:
 //
-// Uden denne måling er en tag, der sender intet, identisk med en side
-// ingen besøger — og det er umuligt at skelne de to fra en rapport, der
-// siger 0 besøgende.
+//   1. det indlejrede script, der definerer `umamiBeforeSend`,
+//   2. den rigtige tracker (`tools/fixtures/umami-tracker.js`, optaget
+//      uændret fra stats.mahoje.dk/s.js) med sidens egne data-attributter,
+//   3. hændelsesfilen `assets/site-events.js`.
+//
+// Uden denne måling er en tag, der sender intet (eller et token i en
+// querystreng), identisk med en side ingen besøger — og det er umuligt at
+// skelne de to fra en rapport, der siger 0 besøgende.
 //
 // Kørsel:
-//   node tools/analytics_probe.mjs <side.html> <tracker.js>
+//   node tools/analytics_probe.mjs <side.html> <tracker.js> <site-events.js>
 //
-// Printer én JSON-linje paa stdout. Fejler hvis siden ikke har nogen
+// Printer én JSON-linje på stdout. Fejler hvis siden ikke har nogen
 // analytics-tag — den skal findes, ikke antages.
 
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const [pagePath, scriptPath] = process.argv.slice(2);
-if (!pagePath || !scriptPath) {
-  process.stderr.write("brug: analytics_probe.mjs <side.html> <tracker.js>\n");
+const [pagePath, trackerPath, eventsPath] = process.argv.slice(2);
+if (!pagePath || !trackerPath || !eventsPath) {
+  process.stderr.write("brug: analytics_probe.mjs <side.html> <tracker.js> <site-events.js>\n");
   process.exit(2);
 }
 
 const html = readFileSync(pagePath, "utf8");
-const external = html.match(
-  /<script\b[^>]*\bsrc="(https:\/\/analytics\.[^"]+)"[^>]*><\/script>/i
-);
-if (!external) {
+const tag = html.match(/<script\b[^>]*\bsrc="(https:\/\/stats\.[^"]+\/s\.js)"[^>]*>/i);
+if (!tag) {
   process.stdout.write(JSON.stringify({ fejl: "ingen analytics-tag i siden", src: null }) + "\n");
   process.exit(3);
 }
-const src = external[1];
-const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+const src = tag[1];
+const attrs = Object.fromEntries([...tag[0].matchAll(/\b(data-[\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+// Inline-scripts i den rækkefølge de står, men kun dem foran trackeren: det er dem
+// der er defineret, når den læser sin konfiguration.
+const beforeTracker = html.slice(0, html.indexOf(tag[0]));
+const inline = [...beforeTracker.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
   .map((m) => m[1])
-  .filter((code) => /\bplausible\b/.test(code));
+  .filter((code) => /umamiBeforeSend/.test(code));
 
-const tracker = readFileSync(scriptPath, "utf8");
+const tracker = readFileSync(trackerPath, "utf8");
+const events = readFileSync(eventsPath, "utf8");
 
-// Kør taggen i en DOM-stub. `fetch` registrerer events i stedet for at
-// sende dem, så der er ingen skrivning mod nogen tjeneste.
-function run(order) {
-  const events = [];
+const SECRET_QUERY = "token=SECRET-QUERY-123";
+const SECRET_REFERRER_QUERY = "code=SECRET-REFERRER-456";
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+async function run({ hostname }) {
+  const sent = [];
+  const timers = [];
+  const documentListeners = {};
+  const origin = `https://${hostname}`;
+  const href = `${origin}/scan/?${SECRET_QUERY}&utm_source=news#frag`;
+  const history = { pushState() {}, replaceState() {} };
   const document_ = {
+    currentScript: {
+      src,
+      getAttribute: (name) => (name in attrs ? attrs[name] : null),
+    },
+    referrer: `https://example.org/a/b?${SECRET_REFERRER_QUERY}`,
+    title: "Scan",
+    readyState: "complete",
     visibilityState: "visible",
-    referrer: "",
-    cookie: "",
-    documentElement: { className: "", style: {}, clientWidth: 1920, clientHeight: 1080, scrollHeight: 3000 },
-    head: {},
-    body: {},
-    addEventListener() {},
+    prerendering: false,
+    addEventListener(type, fn) {
+      (documentListeners[type] ||= []).push(fn);
+    },
     querySelectorAll: () => [],
     querySelector: () => null,
   };
   const sandbox = {
     document: document_,
-    location: {
-      href: "https://eucomplypro.com/", pathname: "/", search: "", hash: "",
-      hostname: "eucomplypro.com", protocol: "https:", host: "eucomplypro.com",
-    },
-    history: { pushState() {} },
-    navigator: { userAgent: "Mozilla/5.0 (Macintosh) Chrome/140" },
+    location: { href, hostname, host: hostname, origin, pathname: "/scan/", search: `?${SECRET_QUERY}`, hash: "#frag" },
+    history,
     screen: { width: 1920, height: 1080 },
-    innerWidth: 1920,
-    innerHeight: 1080,
+    navigator: { language: "en-US", userAgent: "Mozilla/5.0 (Macintosh) Chrome/140" },
+    localStorage: { getItem: () => null },
+    performance: { getEntriesByType: () => [] },
     addEventListener() {},
     removeEventListener() {},
-    setTimeout: () => 1,
+    setTimeout: (fn) => timers.push(fn),
     clearTimeout() {},
     setInterval: () => 0,
     clearInterval() {},
     fetch: (url, options) => {
-      events.push({ url, body: options && options.body });
-      return Promise.resolve({ ok: true, status: 202 });
+      sent.push({ url, body: options && options.body });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
     },
     console: { warn() {}, log() {}, error() {} },
+    URL,
+    URLSearchParams,
+    TextEncoder,
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
+  sandbox.top = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const steps = order === "script-first" ? [tracker, ...inline] : [...inline, tracker];
-  for (const code of steps) {
-    try {
-      vm.runInContext(code, sandbox, { filename: "analytics.js" });
-    } catch (error) {
-      return { fejl: error.message, events: [] };
-    }
+  try {
+    for (const code of [...inline, tracker, events]) vm.runInContext(code, sandbox);
+    await settle();
+    // Et klik på et udgående link, som en browser ville levere det til lytterne.
+    const link = { tagName: "A", href: "https://github.com/mahope/auditedwp", host: "github.com", parentNode: null };
+    for (const fn of documentListeners.click || []) fn({ type: "click", button: 0, target: link });
+    await settle();
+    // Appen skifter URL på stedet: samme sti, ny querystreng. Det er ingen ny sidevisning.
+    history.replaceState(null, "", "/scan/?utm_source=news&token=ANDET-TOKEN");
+    for (const fn of timers.splice(0)) fn();
+    await settle();
+  } catch (error) {
+    return { fejl: error.message, requests: [] };
   }
-  return { fejl: null, events };
+  return { fejl: null, requests: sent };
 }
 
 const parse = (body) => {
@@ -104,16 +130,24 @@ const parse = (body) => {
   }
 };
 
-const result = { src, inline: inline.length, ordninger: {} };
-for (const order of ["inline-first", "script-first"]) {
-  const r = run(order);
-  const pageviews = r.events.filter((e) => parse(e.body).n === "pageview");
-  result.ordninger[order] = {
+const result = { src, website: attrs["data-website-id"] || null, domains: attrs["data-domains"] || null, inline: inline.length, scenarier: {} };
+for (const [name, hostname] of [["publiceret", "eucomplypro.com"], ["forhaandsvisning", "preview-123.pages.dev"]]) {
+  const r = await run({ hostname });
+  const payloads = r.requests.map((q) => ({ url: q.url, ...parse(q.body) }));
+  const pageviews = payloads.filter((q) => q.type === "event" && !(q.payload && q.payload.name));
+  const named = payloads.filter((q) => q.type === "event" && q.payload && q.payload.name);
+  result.scenarier[name] = {
     fejl: r.fejl,
-    events: r.events.length,
-    pageviews: pageviews.length,
-    domaener: [...new Set(pageviews.map((e) => parse(e.body).d).filter(Boolean))],
-    endepunkter: [...new Set(pageviews.map((e) => e.url))],
+    requests: r.requests.length,
+    pageviews: pageviews.map((q) => ({
+      url: q.payload.url,
+      referrer: q.payload.referrer ?? null,
+      website: q.payload.website,
+      hostname: q.payload.hostname,
+    })),
+    haendelser: named.map((q) => ({ navn: q.payload.name, data: q.payload.data || null })),
+    endepunkter: [...new Set(r.requests.map((q) => q.url))],
+    laekker: r.requests.some((q) => /SECRET|ANDET-TOKEN/.test(q.body || "")),
   };
 }
 process.stdout.write(JSON.stringify(result) + "\n");
