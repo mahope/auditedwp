@@ -535,19 +535,23 @@ hdr "den rapport kunden laeser, er den vi har rettet"
 run "tools/check_live_funnel.py" "$PY" tools/check_live_funnel.py
 run "tools/check_live_funnel.py --selftest" "$PY" tools/check_live_funnel.py --selftest
 
-# Om vi overhovedet kan se en besøgende. Plausible har vist 0 besøgende,
-# 0 sidevisninger, 0 s i 28 dage, mens Cloudflare viser 5265
-# besøgende-dage (bots). Målt 28/9: taggen er i orden — 225 af 225
-# sider, CSP tillader både `script-src` og `connect-src`, og
-# `tools/analytics_probe.mjs` kører den rigtige tag i en stubbet DOM og
-# får ét pageview i begge rækkefølger. Så de 0 er ærlige tal. Før denne
-# port kunne de 0 også have været en tag, der sender intet, og intet i
-# repoet skilte de to — det er den forskel porten gør til en egenskab.
-# Uden `node` er porten rød, fordi en port der springer sin egen kontrol
-# over er grøn uden at have kontrolleret noget.
+# Om vi overhovedet kan se en besøgende, og om querystrengen bliver væk. Det
+# gamle statistikværktøj viste 0 besøgende, 0 sidevisninger, 0 s i 28 dage,
+# mens Cloudflare viste 5265 besøgende-dage (bots), og intet i repoet skilte
+# en tag der sender intet fra en side ingen besøger. Siden 20/12-2026 er det
+# selvhostet Umami, som desuden gemmer hele querystrengen. Porten kører
+# derfor den rigtige, optagede tracker (`tools/fixtures/umami-tracker.js`)
+# mod den publicerede side i en stubbet DOM (`tools/analytics_probe.mjs`):
+# ét pageview uden token, ét udgående link-event, ingen ekstra visning ved
+# replaceState. Uden `node` er porten rød, fordi en port der springer sin
+# egen kontrol over er grøn uden at have kontrolleret noget.
 hdr "en besogende skal kunne taelles"
 run "tools/check_analytics.py" "$PY" tools/check_analytics.py
 run "tools/check_analytics.py --selftest" "$PY" tools/check_analytics.py --selftest
+# Hændelsesfilen (udgående links, filhentninger, formularer) kørt i en vm mod en
+# håndlavet DOM: navnene skal være dem historikken er importeret under, og filen
+# må aldrig kaste, heller ikke når Umami er blokeret.
+run "tools/test_site_events.mjs" node tools/test_site_events.mjs
 
 # ------------------------------------------------------------------ fejlvej
 # En besøgende der skriver et domæne med en tastefejl fik motorens egen

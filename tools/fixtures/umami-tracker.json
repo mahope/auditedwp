@@ -1,0 +1,7 @@
+{
+  "_kommentar": "Optaget 2026-12-20 fra den rigtige tracker, uaendret, saa porten kan koere offline. Genhentages ved: curl -s <source_url> -o tools/fixtures/umami-tracker.js",
+  "source_url": "https://stats.mahoje.dk/s.js",
+  "hentet": "2026-12-20",
+  "bytes": 9540,
+  "sha256": "12fc273fa1abb09eb815f22b6d654b243a6b8451758ab56906c09e6e931e8f01"
+}
