@@ -23,7 +23,7 @@ const ok = (navn, cond, info = '') => { if (cond) pass++; else { fail++; console
 
 // En lille verden: dokument med lyttere, falsk ur og falsk setTimeout, så de 15
 // sekunder kan spoles uden at vente.
-function verden({ umami = true, kaster = false, host = 'eucomplypro.com', pathname = '/', search = '', links = [], lager = {}, lagerSpaerret = false } = {}) {
+function verden({ umami = true, kaster = false, host = 'eucomplypro.com', pathname = '/', search = '', links = [] } = {}) {
   const lyttere = {};
   const kald = [];
   const timere = [];
@@ -35,19 +35,23 @@ function verden({ umami = true, kaster = false, host = 'eucomplypro.com', pathna
     window: win,
     location: { host, pathname, search },
     URL, URLSearchParams,
-    sessionStorage: {
-      getItem: (k) => { if (lagerSpaerret) throw new Error('blokeret'); return k in lager ? lager[k] : null; },
-      setItem: (k, v) => { if (lagerSpaerret) throw new Error('blokeret'); lager[k] = v; },
-    },
     document: {
       querySelectorAll: () => links, addEventListener: (type, fn, capture) => { (lyttere[type] ||= []).push({ fn, capture }); } },
     Date: { now: () => nu },
     setTimeout: (fn, ms) => { timere.push({ fn, ms }); return timere.length; },
   };
+  // Enhver berøring af browserens lager noteres. Lageret har en gammel kampagne,
+  // så en læsning også ville kunne ses på linket.
+  const roert = [];
+  const lager = { getItem: () => '{"utm_source":"gemt"}', setItem: () => {} };
+  for (const obj of [ctx, win]) for (const navn of ['sessionStorage', 'localStorage']) {
+    Object.defineProperty(obj, navn, { get: () => { roert.push(navn); return lager; } });
+  }
+  Object.defineProperty(ctx.document, 'cookie', { get: () => { roert.push('cookie'); return ''; }, set: () => { roert.push('cookie'); } });
   vm.createContext(ctx);
   vm.runInContext(kilde, ctx);
   return {
-    kald, lyttere, win,
+    kald, lyttere, win, roert, location: ctx.location,
     send: (type, event) => (lyttere[type] || []).forEach((l) => l.fn(event)),
     spol: (ms) => { nu += ms; const k = timere.splice(0); k.forEach((t) => t.fn()); return k.length; },
   };
@@ -164,34 +168,40 @@ const PRO = 'https://buy.stripe.com/eVq00i4YH6UG69g0ObbMQ03';
 const koeb = (href = PRO) => link(href, 'buy.stripe.com');
 {
   const a = koeb();
-  const lager = {};
-  verden({ pathname: '/da/pricing/', search: '?utm_source=news%20letter&utm_campaign=jul&token=hemmelig', links: [a], lager });
+  const foerste = verden({ pathname: '/da/pricing/', search: '?utm_source=news%20letter&utm_campaign=jul&token=hemmelig', links: [a] });
   const u = new URL(a.href);
   ok('linket mærkes ved indlæsning med side og kilde i client_reference_id',
     u.searchParams.get('client_reference_id') === 'eucomply_da-pricing_news-letter', a.href);
   ok('utm sendes videre, andre parametre gør ikke',
     u.searchParams.get('utm_source') === 'news letter' && u.searchParams.get('utm_campaign') === 'jul' && !a.href.includes('hemmelig'), a.href);
 
-  // Næste side i samme fane har ingen utm i adressen.
-  const b = koeb();
-  const v = verden({ pathname: '/pro/', links: [b], lager });
-  ok('kilden huskes på næste side', new URL(b.href).searchParams.get('client_reference_id') === 'eucomply_pro_news-letter'
-    && new URL(b.href).searchParams.get('utm_campaign') === 'jul', b.href);
-  v.send('click', klik(b));
+  foerste.send('click', klik(a));
   ok('klik sender udgående link uden query og checkout-klik med produkt og kilde',
-    JSON.stringify(v.kald) === JSON.stringify([['Outbound Link: Click', { url: PRO }],
-      ['checkout-klik', { produkt: 'eucomply-pro', kilde: 'news-letter' }]]), JSON.stringify(v.kald));
-  ok('et klik mærker ikke linket to gange', b.href.match(/client_reference_id/g).length === 1, b.href);
+    JSON.stringify(foerste.kald) === JSON.stringify([['Outbound Link: Click', { url: PRO }],
+      ['checkout-klik', { produkt: 'eucomply-pro', kilde: 'news-letter' }]]), JSON.stringify(foerste.kald));
+  ok('et klik mærker ikke linket to gange', a.href.match(/client_reference_id/g).length === 1, a.href);
+  ok('intet lager eller cookie røres med kampagne', foerste.roert.length === 0, JSON.stringify(foerste.roert));
 
-  const c = koeb();
-  verden({ pathname: '/pro/', search: '?utm_source=anden', links: [c], lager });
-  ok('den første kilde i fanen beholdes', c.href.includes('news-letter'), c.href);
+  // Næste side har ingen utm i adressen: intet huskes.
+  const b = koeb();
+  const v = verden({ pathname: '/pro/', links: [b] });
+  v.send('click', klik(b));
+  ok('uden utm i adressen er næste side direct',
+    b.href === PRO + '?client_reference_id=eucomply_pro_direct' && v.kald[1][1].kilde === 'direct' && v.roert.length === 0, b.href);
 }
 {
   const a = koeb();
-  const v = verden({ lagerSpaerret: true });
+  const v = verden({ search: '?utm_source=foer', links: [a] });
+  v.location.search = '?utm_campaign=nu';
   v.send('click', klik(a));
-  ok('uden utm, med spærret sessionStorage og et sent tilføjet link: mærkes ved klik som home/direct',
+  ok('klikket læser adressen igen og lader ikke gamle utm blive hængende',
+    a.href === PRO + '?client_reference_id=eucomply_home_direct&utm_campaign=nu', a.href);
+}
+{
+  const a = koeb();
+  const v = verden();
+  v.send('click', klik(a));
+  ok('et sent tilføjet link uden utm mærkes ved klik som home/direct',
     new URL(a.href).searchParams.get('client_reference_id') === 'eucomply_home_direct' && !a.href.includes('utm_'), a.href);
   ok('kilden er direct', v.kald[1]?.[1]?.kilde === 'direct', JSON.stringify(v.kald));
 }
