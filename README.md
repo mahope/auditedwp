@@ -11,12 +11,11 @@ Custom domain (pending): auditedwp.com
 - `sample/index.html` — sample audit trail preview
 - `template/index.html` — free NIS2 vendor-clause template
 - `site/store/index.html` — compliance document store (Stripe, betalte skabeloner)
-- `deliverables/` — downloadable document templates (DPA, NDA, etc.)
 - `onboarding-manual.md` — operational manual for first client
 
 ## What is sold
 
-The scanner, the CLI and the guides are free. EUComply Pro (WordPress plugin license) and the document templates are sold by Mahope, CVR 39413892, through Stripe payment links. `tools/stripe_products.json` lists every product; `"on_sale": false` means no page on the site may link to its checkout. DeskUptime Pro has that flag until its next desktop release, so those pages link to https://deskuptime.com/ instead.
+The scanner, the CLI and the guides are free. EUComply Pro (WordPress plugin license) and the document templates are sold by Mahope, CVR 39413892, through Stripe payment links. `tools/stripe_products.json` lists every product; `"on_sale": false` means no page on the site may link to its checkout. DeskUptime Pro has that flag until its next desktop release, so those pages link to https://deskuptime.com/ instead and must say it is not on sale right now (`tools/check_cta.py`).
 
 - Refund policy: `site/refund/index.html`. Seller details are in the footer partial, the terms and the privacy policy.
 - Buy links are tagged in `site/assets/site-events.js` with `client_reference_id=eucomply_<page>_<source>` and the visit's `utm_*` values, and a click sends the Umami event `checkout-klik`. `tools/test_site_events.mjs` tests it.

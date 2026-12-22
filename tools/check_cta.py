@@ -1127,6 +1127,21 @@ def check_paused_checkouts() -> list[str]:
             if url in text:
                 findings.append(f"{path.relative_to(PUBLISHED).as_posix()}: betalingslink til "
                                 f"{label}, som ikke er i salg")
+    if any(p["product_key"] == "deskuptime-pro" and p.get("on_sale") is False for p in PRODUCTS):
+        for path in sorted((PUBLISHED / "deskuptime").rglob("*.html")):
+            findings += paused_page_findings(path.relative_to(PUBLISHED).as_posix(),
+                                             path.read_text(encoding="utf-8", errors="replace"))
+    return findings
+
+
+def paused_page_findings(rel: str, text: str) -> list[str]:
+    """En side med prisen på et pauset produkt skal sige, at det ikke kan købes nu."""
+    findings = []
+    if "$19" in text and "not on sale right now" not in text:
+        findings.append(f"{rel}: viser prisen på DeskUptime Pro uden at sige, at det ikke er i salg")
+    for offer in re.findall(r'\{\s*"@type":\s*"Offer"[^}]*\}', text):
+        if re.search(r'"price":\s*"19"', offer) and "schema.org/OutOfStock" not in offer:
+            findings.append(f"{rel}: JSON-LD tilbyder DeskUptime Pro uden OutOfStock")
     return findings
 
 
@@ -1363,6 +1378,23 @@ def selftest() -> int:
         for label, needle, mutate, *target_rel in cases:
             if not expect(label, needle, mutate, *(target_rel or ["pro/index.html"])):
                 return 1
+
+        # sider om et pauset produkt: pris uden salgsstatus, tilbud uden OutOfStock
+        offer = '{"@type": "Offer", "price": "19", "priceCurrency": "USD"%s}'
+        stock = ', "availability": "https://schema.org/OutOfStock"'
+        page = base / "site-dist" / "deskuptime" / "index.html"
+        page.parent.mkdir(parents=True, exist_ok=True)
+        for label, text, needle in (
+                ("pauset pris uden salgsstatus", "<p>$19 once</p>", "uden at sige, at det ikke er i salg"),
+                ("pauset tilbud uden OutOfStock", offer % "", "uden OutOfStock"),
+                ("korrekt pauset side", "<p>$19, not on sale right now</p>" + offer % stock, None)):
+            page.write_text(text, encoding="utf-8")
+            hits = [f for f in run(base) if "DeskUptime Pro" in f]
+            if (needle is None and hits) or (needle and not any(needle in f for f in hits)):
+                print(f"SELFTEST FEJLED: {label}: {hits}")
+                return 1
+            print(f"selftest: {label} ok")
+        page.unlink()
 
         # en manglende lokal købsside
         victim = base / "site" / "fr" / "pricing" / "index.html"
