@@ -199,6 +199,10 @@ const koeb = (href = PRO) => link(href, 'buy.stripe.com');
   const a = koeb();
   verden({ pathname: '/' + 'æ/b'.repeat(200), search: '?utm_source=' + 'x'.repeat(500), links: [a] });
   const id = new URL(a.href).searchParams.get('client_reference_id');
+  const b = koeb();
+  verden({ pathname: '/pro/', search: '?utm_source=' + encodeURIComponent('новости'), links: [b] });
+  ok('en kilde helt uden tilladte tegn er other, ikke direct',
+    new URL(b.href).searchParams.get('client_reference_id') === 'eucomply_pro_other', b.href);
   ok('client_reference_id holder Stripes format', /^[A-Za-z0-9_-]{1,200}$/.test(id), id);
 }
 {

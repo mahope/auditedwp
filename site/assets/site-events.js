@@ -8,7 +8,7 @@
 //   "Form: Submission"             a valid form being submitted
 //
 // Buy links (buy.stripe.com) also carry the source of the visit on to Stripe:
-//   client_reference_id=eucomply_<page>_<utm_source or "direct">
+//   client_reference_id=eucomply_<page>_<utm_source, "direct" or "other">
 //   utm_*                          the campaign the tab was opened with
 // and a click on one sends "checkout-klik" {produkt, kilde}. The utm values are
 // kept in sessionStorage from the first page view that has any, so they end with
@@ -75,7 +75,8 @@
   }
 
   function source() {
-    return slug(campaign.utm_source || "").slice(0, 60) || "direct";
+    // A source without a single allowed character is still a campaign, not direct.
+    return slug(campaign.utm_source || "").slice(0, 60) || (campaign.utm_source ? "other" : "direct");
   }
 
   function pageName() {
