@@ -1107,6 +1107,52 @@ def check_unbuyable_cta() -> list[str]:
     return findings
 
 
+PAUSED_CHECKOUTS = {p["url"]: p["label"] for p in PRODUCTS if p.get("on_sale") is False}
+
+
+def check_paused_checkouts() -> list[str]:
+    """Et produkt med `on_sale: false` må ikke have et betalingslink på sitet.
+
+    DeskUptime Pro kan ikke købes, før en ny desktop-version er udgivet
+    (22/12-2026). Siderne om det ligger i et søskendetræ, som
+    `check_checkout_contract` springer over, så her læses hele det
+    publicerede træ.
+    """
+    findings = []
+    if not PUBLISHED.is_dir():
+        return findings
+    for path in sorted(PUBLISHED.rglob("*.html")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for url, label in PAUSED_CHECKOUTS.items():
+            if url in text:
+                findings.append(f"{path.relative_to(PUBLISHED).as_posix()}: betalingslink til "
+                                f"{label}, som ikke er i salg")
+    return findings
+
+
+SELLER = "CVR 39413892"
+
+
+def check_seller_and_refund() -> list[str]:
+    """Hvor vi sælger, skal køberen kunne se sælgeren og refund-politikken."""
+    findings = []
+    policy = PUBLISHED / "refund" / "index.html"
+    if not policy.is_file():
+        return ["refund/index.html: refund-politikken mangler i det publicerede træ"]
+    for path in all_eucocomply_pages(PUBLISHED):
+        rel = path.relative_to(PUBLISHED).as_posix()
+        rule = classify(rel)
+        legal = rel in ("terms/index.html", "privacy/index.html", "refund/index.html")
+        if not legal and (not rule or rule.kind not in ("pro", "template", "own")):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if SELLER not in text:
+            findings.append(f"{rel}: sælgeren (Mahope, {SELLER}) står ikke på siden")
+        if 'href="/refund/"' not in text:
+            findings.append(f"{rel}: linker ikke til refund-politikken")
+    return findings
+
+
 def check_forbidden_claims() -> list[str]:
     """Købsrejsens sider må ikke love noget, ingen kode dækker.
 
@@ -1149,6 +1195,8 @@ def run(root: Path) -> list[str]:
         check_dead_internal_hrefs,
         check_forbidden_claims,
         check_unbuyable_cta,
+        check_paused_checkouts,
+        check_seller_and_refund,
     ):
         found.extend(check())
     return found
@@ -1177,7 +1225,7 @@ def _minimal_page(rel: str) -> str:
         body = f'<a class="btn" href="{checkout}">Buy this document — ${price_of(checkout)}</a>'
     return (
         f'<html><head><link rel="canonical" href="{CANONICAL_ORIGIN}/{tail}"></head>'
-        f"<body>{body}</body></html>"
+        f'<body>{body}<footer>Mahope, {SELLER} <a href="/refund/">Refunds</a></footer></body></html>'
     )
 
 
@@ -1305,6 +1353,12 @@ def selftest() -> int:
              ("pris i pro-knappen", "lover",
               lambda t: t.replace(f"{price_of(PRO_CHECKOUT)} USD", "29 USD"),
               "pricing/index.html"),
+             ("betalingslink til et produkt der ikke er i salg", "som ikke er i salg",
+              lambda t: t.replace("</body>", f'<a href="{next(iter(PAUSED_CHECKOUTS))}">x</a></body>')),
+             ("salgsside uden sælger", "står ikke på siden",
+              lambda t: t.replace(SELLER, ""), "store/index.html"),
+             ("vilkår uden refund-link", "linker ikke til refund-politikken",
+              lambda t: t.replace('href="/refund/"', 'href="/terms/"'), "terms/index.html"),
         ]
         for label, needle, mutate, *target_rel in cases:
             if not expect(label, needle, mutate, *(target_rel or ["pro/index.html"])):

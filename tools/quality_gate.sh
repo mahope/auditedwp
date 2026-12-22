@@ -173,6 +173,9 @@ run "tools/check_article_dates.py" "$PY" tools/check_article_dates.py
 run "tools/check_article_dates.py --selftest" "$PY" tools/check_article_dates.py --selftest
 run "tools/check_cta.py" "$PY" tools/check_cta.py
 run "tools/check_cta.py --selftest" "$PY" tools/check_cta.py --selftest
+# Live-delen af check_buy_path.py kører i deploy-site.yml efter deploy: før det er
+# produktion det gamle site. Selvtesten bruger et falsk net og hører til her.
+run "tools/check_buy_path.py --selftest" "$PY" tools/check_buy_path.py --selftest
 run "tools/check_runtime.py" "$PY" tools/check_runtime.py
 run "tools/check_runtime.py --selftest" "$PY" tools/check_runtime.py --selftest
 run "tools/check_package_identity.py" "$PY" tools/check_package_identity.py

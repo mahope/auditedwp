@@ -78,7 +78,7 @@ jobs:
     # Samme pin som de to jobs ovenfor — kontrollen skal ikke køre på et
     # andet billede end den, der uploadede.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       # 26/9: plugin-versionen var hardkodet til 1.3.2 i kontrolen nedenfor, så
       # den blev rød netop fordi den rettede version blev udgivet. Jobbet checkout'ede
@@ -176,7 +176,8 @@ jobs:
           # Adgang til nøgle-sider efter et upload. HTTP 200 er ikke bevis, så
           # indholdet kontrolleres: de fire pricing-ruter og Pro skal findes.
           for route in / /pro/ /pricing/ /da/pricing/ /de/pricing/ /fr/pricing/ \
-                     /da/pro/ /de/pro/ /fr/pro/ /scan/ /plugin/ /privacy/ /sample/; do
+                     /da/pro/ /de/pro/ /fr/pro/ /scan/ /plugin/ /privacy/ /sample/ \
+                     /terms/ /refund/ /support/ /extension/ /store/; do
             code=$(curl -sS -o page.html -w '%{http_code}' "$url$route?cb=$GITHUB_RUN_ID" || echo 000)
             bytes=$(wc -c < page.html | tr -d ' ')
             if [ "$code" != "200" ] || [ "$bytes" -lt 1000 ]; then
@@ -207,3 +208,16 @@ jobs:
           # hvor længe vi venter, og ikke uden.
 
           exit $fail
+      - name: Tjek at Pro og skabelonerne kan købes
+        # Salget blev genåbnet 22/12-2026. Måler det udgivne site: hver salgsside
+        # har sit eget betalingslink, linkene svarer, kvitteringen og licens-API'et
+        # lever, og refund-politik og sælger kan læses. En kantenode kan stadig
+        # svare med den gamle udgave, så den får fire forsøg.
+        run: |
+          for attempt in 1 2 3 4; do
+            if python3 tools/check_buy_path.py; then exit 0; fi
+            echo "Forsøg $attempt: købsvejen er ikke målt åben endnu"
+            if [ "$attempt" != "4" ]; then sleep 20; fi
+          done
+          echo "FEJL: Pro eller skabelonerne kan ikke købes på eucomplypro.com (se målingen ovenfor)"
+          exit 1

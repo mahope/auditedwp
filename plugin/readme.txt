@@ -5,7 +5,7 @@ Tags: compliance, gdpr, nis2, eaa, dora, audit, security, privacy, cookies, ssl,
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.3.41
+Stable tag: 1.3.42
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,7 +76,7 @@ No telemetry or analytics is sent by the plugin. The core compliance checks run 
 
 = How do I buy Pro? =
 
-Buy EUComply Pro at https://buy.stripe.com/eVq00i4YH6UG69g0ObbMQ03 — $79 per website per year, paid securely through Stripe. The license key arrives on the confirmation page and by email. Paste it into EUComply → Settings.
+Buy EUComply Pro at https://buy.stripe.com/eVq00i4YH6UG69g0ObbMQ03?utm_source=wp-plugin&utm_medium=plugin&client_reference_id=wp-plugin — $79 per website per year, paid securely through Stripe. The license key arrives on the confirmation page and by email. Paste it into EUComply → Settings.
 
 = How is this different from Complianz, CookieYes or WP Activity Log? =
 
@@ -92,7 +92,7 @@ The DPA follows a common GDPR Article 28 structure. We recommend having a lawyer
 
 = What happens if I cancel my Pro subscription? =
 
-The plugin continues in Free mode if the license is no longer valid. The current purchase does not create a hosted account, and renewal or cancellation terms are shown by the payment provider and applicable product terms.
+The plugin continues in Free mode if the license is no longer valid. The current purchase does not create a hosted account, and you can stop the yearly renewal on Stripe's billing page at https://billing.stripe.com/p/login/6oU4gy76PgvgdBIdAXbMQ00. The refund policy is at https://eucomplypro.com/refund/.
 
 = My site is in Germany. Does this help with the Telemediengesetz (TMG)? =
 
@@ -113,6 +113,11 @@ No. EUComply checks compliance posture, not security vulnerabilities. Use dedica
 3. Pro document generation table — DPA, NIS2, EAA, and HTML report from the latest scan.
 
 == Changelog ==
+
+= 1.3.42 (2026-12-22) =
+* EUComply Pro can be bought again. The upgrade links in the plugin now tell the payment page that you came from the plugin. They carry no information about you or your website.
+* The FAQ says where to stop the yearly renewal and where to find the refund policy.
+* Nothing about the scan changed.
 
 = 1.3.41 (2026-09-29) =
 * The Free vs Pro table said "Compliance scan dashboard (6 checks)" while the description above it said eleven and the plugin ran eleven. The table had been left behind by the release that took the plugin from six checks to eleven, and it is the row a customer reads first when deciding between free and Pro. It now states eleven, like the description and like the code.

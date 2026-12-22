@@ -6,7 +6,8 @@
     "price_usd": "pris i USD; null for donation",
     "scope": "eucomply = sælges på dette domæne, sibling = eget domæne/repo",
     "template": "tæller som skabelonprodukt i købsgaten",
-    "billing": "annual eller one_time"
+    "billing": "annual eller one_time",
+    "on_sale": "false = må ikke sælges endnu; intet link på eucomplypro.com må pege på det (check_cta.py, check_buy_path.py). Udeladt = i salg"
   },
   "products": [
     {
@@ -25,7 +26,8 @@
       "price_usd": 19,
       "scope": "sibling",
       "billing": "one_time",
-      "template": false
+      "template": false,
+      "on_sale": false
     },
     {
       "product_key": "transmute-desktop",
