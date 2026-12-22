@@ -36,7 +36,8 @@
       "price_usd": 19,
       "scope": "sibling",
       "billing": "one_time",
-      "template": false
+      "template": false,
+      "on_sale": false
     },
     {
       "product_key": "eucomply-pro",
