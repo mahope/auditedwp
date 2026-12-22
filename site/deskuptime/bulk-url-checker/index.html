@@ -97,7 +97,7 @@ code.inline{background:var(--soft);border:1px solid var(--line);padding:1px 6px;
         {
           "@type": "Question",
           "name": "Is this bulk URL checker really free?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. No account, no email, no limits beyond 10 URLs per run." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. No account, no email, no limits beyond 10 URLs per run. DeskUptime Pro ($19 one-time) adds scheduled monitoring and desktop alerts for the same URLs." }
         }
       ]
     }
@@ -131,6 +131,7 @@ code.inline{background:var(--soft);border:1px solid var(--line);padding:1px 6px;
         <a href="/scan/">Scan</a>
         <a href="/book/">Guide</a>
         <a href="/checklist/">Checklists</a>
+        <a href="/pricing/">Pricing</a>
         <a href="/blog/">Blog</a>
       </nav>
       <ul class="sh-lang" aria-label="Language"><li><span aria-current="true" lang="en">EN</span></li><li class="is-off" aria-hidden="true"><span>DA</span></li><li class="is-off" aria-hidden="true"><span>DE</span></li><li class="is-off" aria-hidden="true"><span>FR</span></li></ul>
@@ -201,7 +202,7 @@ https://httpbin.org/status/404"></textarea>
       </div>
       <div class="card">
         <h3>SaaS charges monthly for this</h3>
-        <p>Monitoring services charge $7–$15/month forever.</p>
+        <p>Monitoring services charge $7–$15/month forever. DeskUptime is $19 once and runs on your machine.</p>
       </div>
     </div>
     <div class="tbl"><table>
@@ -211,9 +212,11 @@ https://httpbin.org/status/404"></textarea>
         <tr><td>Runs on a schedule</td><td>✗ manual</td><td>✓</td><td>✓ your interval</td></tr>
         <tr><td>Desktop alerts</td><td>✗</td><td>Email/push</td><td>✓ native notifications</td></tr>
         <tr><td>URLs leave your machine</td><td>Checked server-side once</td><td>Always</td><td>No — checks run locally</td></tr>
-        <tr><td>Ongoing cost</td><td>$0</td><td>$84–180/yr</td><td>$0</td></tr>
+        <tr><td>Ongoing cost</td><td>$0</td><td>$84–180/yr</td><td>$19 once</td></tr>
       </tbody>
     </table></div>
+    <p style="text-align:center;margin-top:22px"><a class="btn" href="https://deskuptime.com/">See DeskUptime on deskuptime.com</a></p>
+    <p class="note" style="font-size:13px;color:var(--muted);text-align:center;margin-top:12px">DeskUptime Pro is not on sale right now. Sales open with the next desktop release. The command-line tool is free today.</p>
   </div>
 </section>
 
@@ -285,7 +288,7 @@ https://httpbin.org/status/404"></textarea>
         +'<td>'+(d.redirected?esc(d.finalUrl||'yes'):'no')+'</td>'
         +'<td>'+ssl+'</td></tr>';
     }
-    html+='</tbody></table>';
+    html+='</tbody></table><p class="note">Want these checked every hour with alerts when something breaks? <a href="https://deskuptime.com/">DeskUptime does that.</a></p>';
     box.innerHTML=html;
   };
   function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
@@ -323,7 +326,7 @@ document.getElementById('urls').addEventListener('keydown',function(e){
     <div>
       <h2>Site</h2>
       <ul>
-        <li><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></li>
+        <li><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/refund/">Refunds</a></li>
         <li><a href="/.well-known/security.txt">Security</a></li>
         <li><a href="/llms.txt">llms.txt</a></li>
         <li><a href="/sitemap.xml">Sitemap</a></li>
@@ -339,7 +342,7 @@ document.getElementById('urls').addEventListener('keydown',function(e){
     </div>
   </div>
   <div class="container sf-bottom">
-    <span>© 2026 EUComply</span>
+    <span>© 2026 EUComply · Mahope, CVR 39413892</span>
     <span>Scanner and CLI are MIT licensed.</span>
     <ul class="sh-lang" aria-label="Language"><li><span aria-current="true" lang="en">EN</span></li><li class="is-off" aria-hidden="true"><span>DA</span></li><li class="is-off" aria-hidden="true"><span>DE</span></li><li class="is-off" aria-hidden="true"><span>FR</span></li></ul>
   </div>

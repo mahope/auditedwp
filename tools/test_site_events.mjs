@@ -23,7 +23,7 @@ const ok = (navn, cond, info = '') => { if (cond) pass++; else { fail++; console
 
 // En lille verden: dokument med lyttere, falsk ur og falsk setTimeout, så de 15
 // sekunder kan spoles uden at vente.
-function verden({ umami = true, kaster = false, host = 'eucomplypro.com' } = {}) {
+function verden({ umami = true, kaster = false, host = 'eucomplypro.com', pathname = '/', search = '', links = [], lager = {}, lagerSpaerret = false } = {}) {
   const lyttere = {};
   const kald = [];
   const timere = [];
@@ -33,8 +33,14 @@ function verden({ umami = true, kaster = false, host = 'eucomplypro.com' } = {})
   };
   const ctx = {
     window: win,
-    location: { host },
-    document: { addEventListener: (type, fn, capture) => { (lyttere[type] ||= []).push({ fn, capture }); } },
+    location: { host, pathname, search },
+    URL, URLSearchParams,
+    sessionStorage: {
+      getItem: (k) => { if (lagerSpaerret) throw new Error('blokeret'); return k in lager ? lager[k] : null; },
+      setItem: (k, v) => { if (lagerSpaerret) throw new Error('blokeret'); lager[k] = v; },
+    },
+    document: {
+      querySelectorAll: () => links, addEventListener: (type, fn, capture) => { (lyttere[type] ||= []).push({ fn, capture }); } },
     Date: { now: () => nu },
     setTimeout: (fn, ms) => { timere.push({ fn, ms }); return timere.length; },
   };
@@ -151,6 +157,72 @@ const klik = (a, extra = {}) => ({ type: 'click', button: 0, target: a, ...extra
     v.send('submit', { target: null });
   } catch { kastede = true; }
   ok('ingen undtagelse når tracker.track kaster eller målet mangler', !kastede);
+}
+
+// 12. Købslinks: kilden følger med til Stripe, og klikket giver checkout-klik.
+const PRO = 'https://buy.stripe.com/eVq00i4YH6UG69g0ObbMQ03';
+const koeb = (href = PRO) => link(href, 'buy.stripe.com');
+{
+  const a = koeb();
+  const lager = {};
+  verden({ pathname: '/da/pricing/', search: '?utm_source=news%20letter&utm_campaign=jul&token=hemmelig', links: [a], lager });
+  const u = new URL(a.href);
+  ok('linket mærkes ved indlæsning med side og kilde i client_reference_id',
+    u.searchParams.get('client_reference_id') === 'eucomply_da-pricing_news-letter', a.href);
+  ok('utm sendes videre, andre parametre gør ikke',
+    u.searchParams.get('utm_source') === 'news letter' && u.searchParams.get('utm_campaign') === 'jul' && !a.href.includes('hemmelig'), a.href);
+
+  // Næste side i samme fane har ingen utm i adressen.
+  const b = koeb();
+  const v = verden({ pathname: '/pro/', links: [b], lager });
+  ok('kilden huskes på næste side', new URL(b.href).searchParams.get('client_reference_id') === 'eucomply_pro_news-letter'
+    && new URL(b.href).searchParams.get('utm_campaign') === 'jul', b.href);
+  v.send('click', klik(b));
+  ok('klik sender udgående link uden query og checkout-klik med produkt og kilde',
+    JSON.stringify(v.kald) === JSON.stringify([['Outbound Link: Click', { url: PRO }],
+      ['checkout-klik', { produkt: 'eucomply-pro', kilde: 'news-letter' }]]), JSON.stringify(v.kald));
+  ok('et klik mærker ikke linket to gange', b.href.match(/client_reference_id/g).length === 1, b.href);
+
+  const c = koeb();
+  verden({ pathname: '/pro/', search: '?utm_source=anden', links: [c], lager });
+  ok('den første kilde i fanen beholdes', c.href.includes('news-letter'), c.href);
+}
+{
+  const a = koeb();
+  const v = verden({ lagerSpaerret: true });
+  v.send('click', klik(a));
+  ok('uden utm, med spærret sessionStorage og et sent tilføjet link: mærkes ved klik som home/direct',
+    new URL(a.href).searchParams.get('client_reference_id') === 'eucomply_home_direct' && !a.href.includes('utm_'), a.href);
+  ok('kilden er direct', v.kald[1]?.[1]?.kilde === 'direct', JSON.stringify(v.kald));
+}
+{
+  const a = koeb();
+  verden({ pathname: '/' + 'æ/b'.repeat(200), search: '?utm_source=' + 'x'.repeat(500), links: [a] });
+  const id = new URL(a.href).searchParams.get('client_reference_id');
+  const b = koeb();
+  verden({ pathname: '/pro/', search: '?utm_source=' + encodeURIComponent('новости'), links: [b] });
+  ok('en kilde helt uden tilladte tegn er other, ikke direct',
+    new URL(b.href).searchParams.get('client_reference_id') === 'eucomply_pro_other', b.href);
+  ok('client_reference_id holder Stripes format', /^[A-Za-z0-9_-]{1,200}$/.test(id), id);
+}
+{
+  const d = link('https://donate.stripe.com/7sYeVcbn50wieFM8gDbMQ0c', 'donate.stripe.com');
+  const v = verden();
+  v.send('click', klik(d));
+  ok('donation er ikke et køb', v.kald.length === 1 && !d.href.includes('?'), JSON.stringify(v.kald));
+}
+// Produktkortet i filen skal passe med kontrakten, for hvert link der er i salg.
+{
+  const { products } = JSON.parse(readFileSync(root + 'tools/stripe_products.json', 'utf8'));
+  for (const p of products) {
+    if (!p.url.startsWith('https://buy.stripe.com/') || !kilde.includes(p.url.split('/').pop())) {
+      ok(`${p.product_key} mangler i PRODUCTS`, p.scope === 'sibling' || p.url.startsWith('https://donate.'), p.url);
+      continue;
+    }
+    const v = verden();
+    v.send('click', klik(koeb(p.url)));
+    ok(`produktet på ${p.product_key}s link`, v.kald[1]?.[1]?.produkt === p.product_key, JSON.stringify(v.kald));
+  }
 }
 
 console.log(`\nsite-events: ${pass} bestået, ${fail} fejlet`);

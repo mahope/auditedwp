@@ -1,7 +1,5 @@
 # README — AuditedWP site
 
-> **Frozen as of 2026-11-22.** EUComply is frozen as free open source: it is not actively maintained and no paid versions are sold. The free scanner, the CLI (`@mahope/eucomply-scanner`) and the free guides stay online. Licence keys issued earlier keep working. The repository is MIT licensed (see `LICENSE`), except the WordPress plugin in `plugin/`, which is GPL v2 or later.
-
 This directory is deployed to **Cloudflare Pages**.
 Live URL: https://mahope.github.io/auditedwp
 Custom domain (pending): auditedwp.com
@@ -12,8 +10,21 @@ Custom domain (pending): auditedwp.com
 - `de/index.html` — landing page DE (DACH market)
 - `sample/index.html` — sample audit trail preview
 - `template/index.html` — free NIS2 vendor-clause template
-- `deliverables/` — downloadable document templates (DPA, NDA, etc.)
+- `site/store/index.html` — compliance document store (Stripe, betalte skabeloner)
 - `onboarding-manual.md` — operational manual for first client
+
+## What is sold
+
+The scanner, the CLI and the guides are free. EUComply Pro (WordPress plugin license) and the document templates are sold by Mahope, CVR 39413892, through Stripe payment links. `tools/stripe_products.json` lists every product; `"on_sale": false` means no page on the site may link to its checkout. DeskUptime Pro has that flag until its next desktop release, so those pages link to https://deskuptime.com/ instead and must say it is not on sale right now (`tools/check_cta.py`).
+
+- Refund policy: `site/refund/index.html`. Seller details are in the footer partial, the terms and the privacy policy.
+- Buy links are tagged in `site/assets/site-events.js` with `client_reference_id=eucomply_<page>_<source>` and the visit's `utm_*` values, and a click sends the Umami event `checkout-klik`. `tools/test_site_events.mjs` tests it.
+- `tools/check_buy_path.py` measures the live site after each deploy: sales pages, payment links, receipt page, license API and sitemap. It cannot see whether a payment link is active in Stripe.
+- Merging to `main` also publishes the WordPress plugin version in `site/update.json` to installed plugins.
+
+## License
+
+The repository is MIT licensed (see `LICENSE`), except the WordPress plugin in `plugin/`, which is GPL v2 or later. The paid templates are not in this repository.
 
 ## Deploy
 

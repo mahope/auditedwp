@@ -79,7 +79,8 @@ details p{color:var(--muted);font-size:14px;margin-top:8px}
       "name": "DeskUptime",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Windows, Linux (CLI)",
-      "description": "Desktop website monitor that keeps checking endpoints on a schedule and alerts you when they fail, slow down or change — usable as watchdog for cron jobs and scheduled tasks. Free command-line tool, no subscription."
+      "description": "Desktop website monitor that keeps checking endpoints on a schedule and alerts you when they fail, slow down or change — usable as watchdog for cron jobs and scheduled tasks. One-time purchase, no subscription.",
+      "offers": { "@type": "Offer", "price": "19", "priceCurrency": "USD", "availability": "https://schema.org/OutOfStock" }
     },
     {
       "@type": "FAQPage",
@@ -141,6 +142,7 @@ details p{color:var(--muted);font-size:14px;margin-top:8px}
         <a href="/scan/">Scan</a>
         <a href="/book/">Guide</a>
         <a href="/checklist/">Checklists</a>
+        <a href="/pricing/">Pricing</a>
         <a href="/blog/">Blog</a>
       </nav>
       <ul class="sh-lang" aria-label="Language"><li><span aria-current="true" lang="en">EN</span></li><li class="is-off" aria-hidden="true"><span>DA</span></li><li class="is-off" aria-hidden="true"><span>DE</span></li><li class="is-off" aria-hidden="true"><span>FR</span></li></ul>
@@ -257,6 +259,8 @@ deskuptime watch https://example.com/jobs/status --interval 300</pre>
       </tbody>
     </table></div>
     <p class="note">Works the same whether the scheduler is Linux crontab, Kubernetes CronJob, GitHub Actions, systemd timer or a CI pipeline — a URL is a URL.</p>
+    <p style="text-align:center;margin-top:22px"><a class="btn" href="https://deskuptime.com/">See DeskUptime on deskuptime.com</a></p>
+    <p class="note" style="font-size:13px;color:var(--muted);text-align:center;margin-top:12px">DeskUptime Pro is not on sale right now. Sales open with the next desktop release. The command-line tool is free today.</p>
   </div>
 </section>
 
@@ -429,7 +433,7 @@ document.getElementById('cexpr').addEventListener('keydown',e=>{if(e.key==='Ente
     <div>
       <h2>Site</h2>
       <ul>
-        <li><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></li>
+        <li><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/refund/">Refunds</a></li>
         <li><a href="/.well-known/security.txt">Security</a></li>
         <li><a href="/llms.txt">llms.txt</a></li>
         <li><a href="/sitemap.xml">Sitemap</a></li>
@@ -445,7 +449,7 @@ document.getElementById('cexpr').addEventListener('keydown',e=>{if(e.key==='Ente
     </div>
   </div>
   <div class="container sf-bottom">
-    <span>© 2026 EUComply</span>
+    <span>© 2026 EUComply · Mahope, CVR 39413892</span>
     <span>Scanner and CLI are MIT licensed.</span>
     <ul class="sh-lang" aria-label="Language"><li><span aria-current="true" lang="en">EN</span></li><li class="is-off" aria-hidden="true"><span>DA</span></li><li class="is-off" aria-hidden="true"><span>DE</span></li><li class="is-off" aria-hidden="true"><span>FR</span></li></ul>
   </div>
