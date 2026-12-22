@@ -84,7 +84,7 @@ I18N = {
                privacy_note="No cookies, no cross-site tracking, no external fonts.",
                legal_note="Everything here is technical guidance, not legal advice.",
                col_site="Site", col_family="Mahope tools", fam_all="All tools",
-               privacy="Privacy", terms="Terms", security="Security", sitemap="Sitemap",
+               privacy="Privacy", terms="Terms", refund="Refunds", security="Security", sitemap="Sitemap",
                report_bug="Report a bug", powered_by="Feedback powered by BugBottle",
                scanner_mit="Scanner and CLI are MIT licensed.",
                skip="Skip to content", search="Search", search_label="Search this site", theme_label="Switch theme",
@@ -107,7 +107,7 @@ I18N = {
                privacy_note="Ingen cookies, ingen sporing på tværs af sites, ingen eksterne skrifttyper.",
                legal_note="Alt her er teknisk vejledning, ikke juridisk rådgivning.",
                col_site="Sitet", col_family="Mahope tools", fam_all="Alle værktøjer",
-               privacy="Privatliv", terms="Vilkår", security="Sikkerhed", sitemap="Sitemap",
+               privacy="Privatliv", terms="Vilkår", refund="Refundering", security="Sikkerhed", sitemap="Sitemap",
                report_bug="Meld en fejl", powered_by="Feedback drevet af BugBottle",
                scanner_mit="Scanner og CLI er MIT-licenseret.",
                skip="Spring til indhold", search="Søg", search_label="Søg på sitet", theme_label="Skift tema",
@@ -130,7 +130,7 @@ I18N = {
                privacy_note="Keine Cookies, kein seitenübergreifendes Tracking, keine externen Schriften.",
                legal_note="Alles hier ist technische Orientierung, keine Rechtsberatung.",
                col_site="Website", col_family="Mahope tools", fam_all="Alle Werkzeuge",
-               privacy="Datenschutz", terms="Nutzungsbedingungen", security="Sicherheit", sitemap="Sitemap",
+               privacy="Datenschutz", terms="Nutzungsbedingungen", refund="Erstattung", security="Sicherheit", sitemap="Sitemap",
                report_bug="Fehler melden", powered_by="Feedback mit BugBottle",
                scanner_mit="Scanner und CLI stehen unter MIT-Lizenz.",
                skip="Zum Inhalt springen", search="Suche", search_label="Website durchsuchen", theme_label="Thema wechseln",
@@ -153,7 +153,7 @@ I18N = {
                privacy_note="Aucun cookie, aucun pistage intersites, aucune police externe.",
                legal_note="Tout ce qui figure ici est une aide technique, pas un conseil juridique.",
                col_site="Site", col_family="Mahope tools", fam_all="Tous les outils",
-               privacy="Confidentialité", terms="Conditions", security="Sécurité", sitemap="Plan du site",
+               privacy="Confidentialité", terms="Conditions", refund="Remboursement", security="Sécurité", sitemap="Plan du site",
                report_bug="Signaler un bug", powered_by="Retours propulsés par BugBottle",
                scanner_mit="Scanner et CLI sous licence MIT.",
                skip="Aller au contenu", search="Rechercher", search_label="Rechercher sur le site", theme_label="Changer de thème",
@@ -223,7 +223,7 @@ STOPWORDS = {"a", "an", "and", "or", "the", "in", "on", "to", "for", "of", "with
 # Layouts. Wide pages get --w-wide from 1480px up; prose pages get the article column + TOC.
 WIDE = re.compile(r"^/(scan/|compare/|cmp-comparison/|regex/|vs/|pro/(dashboard|sample-report)/|gdpr-fine-calculator/"
                   r"|[a-z0-9-]*-check/|gdpr-scanner-free/|check-eu-compliance/|deskuptime/(vs/|[a-z0-9-]*-(checker|monitor)/))")
-PROSE_PAGES = {"/checklist/", "/nis2-checklist/", "/eaa-checklist/", "/privacy/", "/terms/",
+PROSE_PAGES = {"/checklist/", "/nis2-checklist/", "/eaa-checklist/", "/privacy/", "/terms/", "/refund/",
                "/devnotify/privacy/", "/devnotify/terms/", "/how-it-works/"}
 ARTICLE_GROUPS = ("/blog/", "/guides/", "/devnotify/guides/", "/transmute/guides/")
 
@@ -838,7 +838,7 @@ def strip_waitlist_forms(html: str, lang: str) -> str:
     return re.sub(r"<form\b[^>]*>.*?</form>", repl, html, flags=re.S | re.I)
 
 
-LIVE_CHECKOUT = ("https://buy.stripe.com/", "https://donate.stripe.com/")
+LIVE_CHECKOUT = ("https://buy.stripe.com/", "https://donate.stripe.com/", "https://billing.stripe.com/p/login/")
 DEAD_BUY = re.compile(r"<(a|button)\b([^>]*)>((?:(?!</\1>).)*?)</\1>", re.S | re.I)
 BUY_TEXT = re.compile(
     r"(buy|get pro|upgrade|checkout|reserve|pre-?order|purchase|notify me|waiting for payments"

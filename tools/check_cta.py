@@ -263,7 +263,7 @@ PAGE_RULES: tuple[Rule, ...] = (
     Rule("nosale", ("support/index.html",),
          "donationsside: den beder om en gave og sælger ikke Pro, så den skal "
          "ikke have en købsknap", "support/index.html"),
-    Rule("nosale", ("terms/index.html", "privacy/index.html"),
+    Rule("nosale", ("terms/index.html", "privacy/index.html", "refund/index.html"),
          "juridisk tekst skal fortælle sandheden, ikke sælge", "terms/index.html"),
     Rule("nosale", ("sample/index.html",),
          "arkiveret koncept, ikke et produkt", "sample/index.html"),
