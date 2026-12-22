@@ -53,7 +53,7 @@ WORKFLOW = ".github/workflows/deploy-site.yml"
 # den røde meddelelse der siger HVAD der mangler.
 MIN_JOB_TIMEOUT_MINUTES = 5
 
-# De otte øvrige kontrolpunkter i jobbet. Opgave 47 kræver at de er urørte, så
+# De ni øvrige kontrolpunkter i jobbet. Opgave 47 kræver at de er urørte, så
 # "urørt" skal være en målt egenskab og ikke en påstand. Hver er en substring
 # der SKAL findes i check-production-jobbet.
 REQUIRED_CHECKS = (
@@ -65,6 +65,9 @@ REQUIRED_CHECKS = (
     ("zip'en er en zip-fil", '= "PK"'),
     ("Homepage har sin egen genindlæsning", 'grep -q "mahoje.dk" body.html'),
     ("opførslen samles i én fejlkode", "exit $fail"),
+    # Salget er åbent igen (22/12-2026). Uden kravet kunne kaldet fjernes fra
+    # workflowen, og en brudt købsvej ville ikke blive opdaget efter deploy.
+    ("købsvejen måles live efter deploy", "python3 tools/check_buy_path.py"),
 )
 
 # Den gamle inline-kontrol, som dette værktøj erstatter. Den slog fast ved
@@ -303,7 +306,7 @@ def workflow_findings(workflow_text: str, expected_asset: str = "") -> list[str]
     wait = re.search(r"--wait\s+(\d+(?:\.\d+)?)", job)
     timeout = re.search(r"^    timeout-minutes:\s*(\d+)", job, re.MULTILINE)
     if not attempts or not wait or not timeout:
-        # Ikke et tidlig return: de otte øvrige kontrolpunkter skal stadig
+        # Ikke et tidlig return: de ni øvrige kontrolpunkter skal stadig
         # læses, ellers ville et job uden --attempts få ÉN fund og et job der
         # også har mistet fire kontrolpunkter få den samme ene. Rækken af fund
         # er diagnosen, så den skal være fuldstændig.
@@ -564,6 +567,9 @@ jobs:
             echo "OK: $url svarer 200 og indeholder mahoje.dk"
           fi
           exit $fail
+    - name: Tjek at Pro og skabelonerne kan købes
+      run: |
+        python3 tools/check_buy_path.py
 """
     case("en workflow der bruger værktøjet korrekt har ingen fund", workflow_findings(good_workflow) == [], repr(workflow_findings(good_workflow)))
 
@@ -602,9 +608,13 @@ jobs:
     findings = workflow_findings(good_workflow.replace("--attempts 12 --wait 10", "--attempts 60 --wait 10"))
     case("et loft der overstiger jobbets timeout → fund", any("overstiger ikke den værste ventetid" in f for f in findings), repr(findings))
 
-    # 15. Et af de otte øvrige kontrolpunkter forsvundet → fund.
+    # 15. Et af de ni øvrige kontrolpunkter forsvundet → fund.
     findings = workflow_findings(good_workflow.replace('= "PK"', '= "XX"'))
     case("et øvrigt kontrolpunkt forsvundet → fund", any("kontrolpunktet er væk" in f for f in findings), repr(findings))
+
+    # 15b. Købsvejen måles ikke efter deploy → fund.
+    findings = workflow_findings(good_workflow.replace("tools/check_buy_path.py", "tools/andet.py"))
+    case("købsvejen måles ikke live → fund", any("købsvejen måles live" in f for f in findings), repr(findings))
 
     # 16. Uden timeout-minutes må vi ikke gætte jobbets afgrænsning.
     findings = workflow_findings(good_workflow.replace("    timeout-minutes: 10\n", ""))
@@ -778,7 +788,7 @@ def main(argv: list[str] | None = None) -> int:
             for finding in found:
                 print(f"  - {finding}")
             return 1
-        print(f"WORKFLOW GRØN: {args.workflow} bruger wait_for_deploy.py, og de otte øvrige kontrolpunkter er der")
+        print(f"WORKFLOW GRØN: {args.workflow} bruger wait_for_deploy.py, og de ni øvrige kontrolpunkter er der")
         return 0
 
     if not args.asset:
