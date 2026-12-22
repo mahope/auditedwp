@@ -114,7 +114,7 @@ li{margin-bottom:6px}</style>
 <li>Standard web server logs (IP address, browser user-agent, page requested, timestamp) are retained by Cloudflare Pages for up to 30 days</li>
 <li>We set no cookies ourselves. Cloudflare may set strictly functional cookies for CDN operation</li>
 <li>Page visits are counted with Umami, self-hosted by us on our own server in the EU at <code>stats.mahoje.dk</code>. Umami sets no cookies and stores no IP addresses or other personal data: it records the page, referrer, country and browser type as aggregate counts only. Query strings are cut off before they leave your browser, apart from <code>utm_*</code> and <code>ref</code></li>
-<li>If you arrive through a campaign link, its <code>utm_*</code> values are kept in your browser's session storage until you close the tab. If you click a buy button, they are passed on to Stripe together with the name of the page you came from, and the click is counted with the product and the campaign source, so we can see which pages lead to a purchase. They do not identify you</li>
+<li>If you arrive through a campaign link, its <code>utm_*</code> values are read from the address of the page you are on and are not stored in your browser. If you click a buy button on that page, they are passed on to Stripe together with the name of the page you came from, and the click is counted with the product and the campaign source, so we can see which pages lead to a purchase. They do not identify you</li>
 </ul>
 <p><strong>When you use the open monitoring beta:</strong></p>
 <ul>

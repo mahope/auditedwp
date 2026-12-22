@@ -9,10 +9,11 @@
 //
 // Buy links (buy.stripe.com) also carry the source of the visit on to Stripe:
 //   client_reference_id=eucomply_<page>_<utm_source, "direct" or "other">
-//   utm_*                          the campaign the tab was opened with
+//   utm_*                          the campaign in the current page's URL
 // and a click on one sends "checkout-klik" {produkt, kilde}. The utm values are
-// kept in sessionStorage from the first page view that has any, so they end with
-// the tab. Without JavaScript the plain payment link still works.
+// read from the URL when a link is tagged or clicked and are never written to the
+// browser (no storage, no cookies). Without JavaScript the plain payment link
+// still works.
 (function () {
   "use strict";
 
@@ -21,7 +22,6 @@
 
   var CHECKOUT_HOST = "buy.stripe.com";
   var UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
-  var UTM_STORE = "eucomply_utm";
   // Payment link id -> product_key. tools/test_site_events.mjs compares this
   // with tools/stripe_products.json.
   var PRODUCTS = {
@@ -51,30 +51,24 @@
     })();
   }
 
-  // The campaign of this tab: what is stored wins, otherwise the current URL.
+  // Only this page's own URL: keeping the tags for later pages would need consent.
   function readCampaign() {
-    var stored = null;
-    try { stored = JSON.parse(sessionStorage.getItem(UTM_STORE)); } catch (e) { /* storage blocked or unreadable */ }
-    if (stored && typeof stored === "object") return stored;
-    var found = {}, any = false;
+    var found = {};
     try {
       var params = new URLSearchParams(location.search);
       UTM_KEYS.forEach(function (key) {
         var value = (params.get(key) || "").trim().slice(0, 150);
-        if (value) { found[key] = value; any = true; }
+        if (value) found[key] = value;
       });
-      if (any) sessionStorage.setItem(UTM_STORE, JSON.stringify(found));
-    } catch (e) { /* the campaign still applies to this page */ }
+    } catch (e) { /* an unreadable URL is a direct visit */ }
     return found;
   }
-
-  var campaign = readCampaign();
 
   function slug(text) {
     return String(text).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
   }
 
-  function source() {
+  function source(campaign) {
     // A source without a single allowed character is still a campaign, not direct.
     return slug(campaign.utm_source || "").slice(0, 60) || (campaign.utm_source ? "other" : "direct");
   }
@@ -88,8 +82,12 @@
     try {
       var url = new URL(a.href);
       if (url.host !== CHECKOUT_HOST) return;
-      url.searchParams.set("client_reference_id", ("eucomply_" + pageName() + "_" + source()).slice(0, 200));
-      UTM_KEYS.forEach(function (key) { if (campaign[key]) url.searchParams.set(key, campaign[key]); });
+      var campaign = readCampaign();
+      url.searchParams.set("client_reference_id", ("eucomply_" + pageName() + "_" + source(campaign)).slice(0, 200));
+      UTM_KEYS.forEach(function (key) {
+        if (campaign[key]) url.searchParams.set(key, campaign[key]);
+        else url.searchParams.delete(key);
+      });
       a.href = url.toString();
     } catch (e) { /* the untagged link still sells */ }
   }
@@ -109,7 +107,7 @@
         var link = a.href.split("?")[0];
         tagCheckout(a);
         send("Outbound Link: Click", { url: link });
-        send("checkout-klik", { produkt: PRODUCTS[link.split("/").pop()] || "ukendt", kilde: source() });
+        send("checkout-klik", { produkt: PRODUCTS[link.split("/").pop()] || "ukendt", kilde: source(readCampaign()) });
         return;
       }
       if (a.host && a.host !== location.host) {
