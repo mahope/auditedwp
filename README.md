@@ -22,6 +22,12 @@ The scanner, the CLI and the guides are free. EUComply Pro (WordPress plugin lic
 - `tools/check_buy_path.py` measures the live site after each deploy: sales pages, payment links, receipt page, license API and sitemap. It cannot see whether a payment link is active in Stripe.
 - Merging to `main` also publishes the WordPress plugin version in `site/update.json` to installed plugins.
 
+## Titles, descriptions and structured data
+
+`tools/apply_shell.py` writes the `<head>` of every page. A description over 155 characters is shortened to its last whole sentence, or cut at a word with "…". Hand-written titles live in `TITLE_OVERRIDES`; pages whose visible FAQ headings or numbered reviews are also published as JSON-LD are listed in `FAQ_HEADING_PAGES` and `ITEM_LIST_PAGES`.
+
+`tools/seo_check.py` (part of `tools/quality_gate.sh`) fails on a description that is cut off, on two indexable pages with the same title, and on invalid JSON-LD. It cannot see a cut that happens to read as a full sentence, so write the description by hand when the gate reports an ellipsis. After editing pages: run `apply_shell.py`, commit, then run it again and commit `site/sitemap.xml`, because `lastmod` is read from the git history.
+
 ## License
 
 The repository is MIT licensed (see `LICENSE`), except the WordPress plugin in `plugin/`, which is GPL v2 or later. The paid templates are not in this repository.
