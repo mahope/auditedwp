@@ -80,7 +80,7 @@ parts = [f"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>All GitHub Notification Guides — Fixes, Setup &amp; Noise Control | DevNotify</title>
-<meta name="description" content="Every guide we've written about GitHub notifications: fix missing alerts, route Slack/Discord/Teams, tame the noise on macOS, Windows, Linux, iPhone and Android. Free, no signup.">
+<meta name="description" content="Every guide we've written about GitHub notifications: fix missing alerts, route Slack, Discord and Teams, and tame the noise on every platform.">
 <link rel="canonical" href="{SITE}/devnotify/guides/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="All GitHub Notification Guides | DevNotify">

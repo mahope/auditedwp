@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Still Getting GitHub Emails After Unsubscribing?</title>
-<meta name="description" content="You unsubscribed from a GitHub thread but the emails keep arriving. The three separate email switches GitHub has — and why missing one means mail never.">
+<meta name="description" content="You unsubscribed from a GitHub thread but the emails keep arriving. The three separate email switches GitHub has, and how to set each one.">
 <link rel="canonical" href="https://eucomplypro.com/devnotify/guides/github-emails-after-unsubscribing/">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -39,7 +39,8 @@ code{background:var(--panel);border:1px solid var(--border);border-radius:4px;pa
 .keep-reading h2{font-size:1rem;margin:0 0 10px}
 .keep-reading li{margin-bottom:6px}</style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "datePublished": "2026-09-07", "dateModified": "2026-09-27", "headline": "Still Getting GitHub Notification Emails After Unsubscribing? Here's Why (2026) — DevNotify", "description": "GitHub has three independent email controls: per-thread subscription, watching, and notification settings. Miss one and the mail keeps coming.", "mainEntityOfPage": "/devnotify/guides/github-emails-after-unsubscribing/index.html", "author": {"@type": "Organization", "name": "ComplianceDocs"}, "publisher": {"@type": "Organization", "name": "ComplianceDocs"}}</script>
-<script type="application/ld+json" data-shell>{"@context":"https://schema.org","@type":"WebPage","@id":"https://eucomplypro.com/devnotify/guides/github-emails-after-unsubscribing/","url":"https://eucomplypro.com/devnotify/guides/github-emails-after-unsubscribing/","name":"Still Getting GitHub Emails After Unsubscribing?","description":"You unsubscribed from a GitHub thread but the emails keep arriving. The three separate email switches GitHub has — and why missing one means mail never.","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://eucomplypro.com/#website"},"author":{"@type":"Person","name":"Mads Holst Jensen","url":"https://mahoje.dk"}}</script>
+<script type="application/ld+json" data-shell>{"@context":"https://schema.org","@type":"WebPage","@id":"https://eucomplypro.com/devnotify/guides/github-emails-after-unsubscribing/","url":"https://eucomplypro.com/devnotify/guides/github-emails-after-unsubscribing/","name":"Still Getting GitHub Emails After Unsubscribing?","description":"You unsubscribed from a GitHub thread but the emails keep arriving. The three separate email switches GitHub has, and how to set each one.","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://eucomplypro.com/#website"},"author":{"@type":"Person","name":"Mads Holst Jensen","url":"https://mahoje.dk"}}</script>
+<script type="application/ld+json" data-shell>{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why do I still get GitHub emails after unsubscribing?","acceptedAnswer":{"@type":"Answer","text":"Unsubscribing only silences that one thread. You still get email if you watch the repository, if someone @mentions you, or if email is switched on for that type of notification."}},{"@type":"Question","name":"How do I stop emails from a whole repository?","acceptedAnswer":{"@type":"Answer","text":"Open github.com/watching and unwatch the repository, or switch it to participating and @mentions only in its Watch menu."}},{"@type":"Question","name":"Can I turn off GitHub emails and keep web notifications?","acceptedAnswer":{"@type":"Answer","text":"Yes. Web and email are separate choices at github.com/settings/notifications, so you can clear Email and leave the web notifications on."}}]}</script>
 <link rel="stylesheet" href="/assets/site.css?v=e700416a">
 <script data-boot>(function(){var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t)}catch(e){}})()</script>
 <script src="/assets/site.js?v=d23bc893" defer></script>
@@ -91,11 +92,11 @@ code{background:var(--panel);border:1px solid var(--border);border-radius:4px;pa
 </header>
 <main class="container layout-prose" id="main" data-shell>
 <!--shell:crumbs--><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/devnotify/">DevNotify</a></li><li><a href="/devnotify/guides/">Guides</a></li><li><span aria-current="page">Still getting GitHub notification emails after unsubscribing</span></li></ol></nav><!--/shell:crumbs-->
-<!--shell:grid--><div class="prose-grid"><div class="prose"><details class="toc-details"><summary>Contents</summary><ol><li class="lvl2"><a href="#switch-1-thread-subscription-the-one-you-clicked">Switch 1: Thread subscription (the one you clicked)</a></li><li class="lvl2"><a href="#switch-2-repo-watching">Switch 2: Repo watching</a></li><li class="lvl2"><a href="#switch-3-global-notification-delivery-settings">Switch 3: Global notification delivery settings</a></li><li class="lvl2"><a href="#the-10-minute-durable-fix">The 10-minute durable fix</a></li><li class="lvl2"><a href="#if-email-is-genuinely-broken-not-just-noisy">If email is genuinely broken, not just noisy</a></li><li class="lvl2"><a href="#skip-the-inbox-entirely">Skip the inbox entirely</a></li></ol></details><!--/shell:grid-->
+<!--shell:grid--><div class="prose-grid"><div class="prose"><details class="toc-details"><summary>Contents</summary><ol><li class="lvl2"><a href="#switch-1-thread-subscription-the-one-you-clicked">Switch 1: Thread subscription (the one you clicked)</a></li><li class="lvl2"><a href="#switch-2-repo-watching">Switch 2: Repo watching</a></li><li class="lvl2"><a href="#switch-3-global-notification-delivery-settings">Switch 3: Global notification delivery settings</a></li><li class="lvl2"><a href="#the-10-minute-durable-fix">The 10-minute durable fix</a></li><li class="lvl2"><a href="#if-email-is-genuinely-broken-not-just-noisy">If email is genuinely broken, not just noisy</a></li><li class="lvl2"><a href="#frequently-asked-questions">Frequently asked questions</a></li><li class="lvl3"><a href="#why-do-i-still-get-github-emails-after-unsubscribing">Why do I still get GitHub emails after unsubscribing?</a></li><li class="lvl3"><a href="#how-do-i-stop-emails-from-a-whole-repository">How do I stop emails from a whole repository?</a></li><li class="lvl3"><a href="#can-i-turn-off-github-emails-and-keep-web-notifications">Can I turn off GitHub emails and keep web notifications?</a></li><li class="lvl2"><a href="#skip-the-inbox-entirely">Skip the inbox entirely</a></li></ol></details><!--/shell:grid-->
 <div class="pg-legacy">
 <article class="wrap">
 <h1>Still getting GitHub notification emails after unsubscribing</h1>
-<!--shell:meta--><p class="art-meta"><time datetime="2026-09-07">Updated 2026-09-07</time><span>2 min read</span><button type="button" class="btn-ghost btn-sm share" data-copy-link>Copy link</button></p><!--/shell:meta-->
+<!--shell:meta--><p class="art-meta"><time datetime="2026-09-07">Updated 2026-09-07</time><span>3 min read</span><button type="button" class="btn-ghost btn-sm share" data-copy-link>Copy link</button></p><!--/shell:meta-->
 
 <p>You clicked <strong>Unsubscribe</strong> on the issue. Two days later,
 another email about it lands in your inbox. This isn't a glitch — GitHub
@@ -154,6 +155,14 @@ your spam filter for <code>notifications@github.com</code>, verify the
 address under Settings → Emails, and confirm your commit email vs account
 email confusion isn't routing mail somewhere unexpected.</p>
 
+<h2 id="frequently-asked-questions">Frequently asked questions</h2>
+<h3 id="why-do-i-still-get-github-emails-after-unsubscribing">Why do I still get GitHub emails after unsubscribing?</h3>
+<p>Unsubscribing only silences that one thread. You still get email if you watch the repository, if someone @mentions you, or if email is switched on for that type of notification.</p>
+<h3 id="how-do-i-stop-emails-from-a-whole-repository">How do I stop emails from a whole repository?</h3>
+<p>Open github.com/watching and unwatch the repository, or switch it to participating and @mentions only in its Watch menu.</p>
+<h3 id="can-i-turn-off-github-emails-and-keep-web-notifications">Can I turn off GitHub emails and keep web notifications?</h3>
+<p>Yes. Web and email are separate choices at github.com/settings/notifications, so you can clear Email and leave the web notifications on.</p>
+
 <div class="cta">
 <h2 id="skip-the-inbox-entirely">Skip the inbox entirely</h2>
 <p>DevNotify replaces GitHub email
@@ -166,6 +175,8 @@ activity. Free trial, $19 lifetime license.</p>
 <div class="keep-reading">
 <h2>Keep reading</h2>
 <ul>
+<li><a href="/devnotify/guides/github-notifications-not-working-iphone/">GitHub notifications not working on iPhone</a></li>
+<li><a href="/devnotify/guides/gitlab-notifications-on-mac/">See GitLab notifications on your Mac</a></li>
 <li><a href="/devnotify/guides/turn-off-github-email-notifications/">Turn off GitHub email notifications (keep web)</a></li>
 <li><a href="/devnotify/guides/github-notifications-coming-back-unread/">Notifications keep coming back as unread</a></li>
 <li><a href="/devnotify/guides/github-watch-vs-star/">Watch vs Star explained</a></li>
@@ -175,7 +186,7 @@ activity. Free trial, $19 lifetime license.</p>
 </article>
 </div><!--/pg-legacy-->
 <!--shell:pn--><nav class="pn" aria-label="Newer / Older"><a class="prev" href="/devnotify/guides/github-watch-vs-star/" rel="prev"><small>Newer</small><b>GitHub Watch vs Star: what each actually does</b></a><a class="next" href="/devnotify/guides/turn-off-github-email-notifications/" rel="next"><small>Older</small><b>How to turn off GitHub email notifications (without missing what matters)</b></a></nav><!--/shell:pn-->
-<!--shell:grid-end--></div><aside class="toc-side" aria-label="Contents"><h2>Contents</h2><ol><li class="lvl2"><a href="#switch-1-thread-subscription-the-one-you-clicked">Switch 1: Thread subscription (the one you clicked)</a></li><li class="lvl2"><a href="#switch-2-repo-watching">Switch 2: Repo watching</a></li><li class="lvl2"><a href="#switch-3-global-notification-delivery-settings">Switch 3: Global notification delivery settings</a></li><li class="lvl2"><a href="#the-10-minute-durable-fix">The 10-minute durable fix</a></li><li class="lvl2"><a href="#if-email-is-genuinely-broken-not-just-noisy">If email is genuinely broken, not just noisy</a></li><li class="lvl2"><a href="#skip-the-inbox-entirely">Skip the inbox entirely</a></li></ol></aside></div><!--/shell:grid-end-->
+<!--shell:grid-end--></div><aside class="toc-side" aria-label="Contents"><h2>Contents</h2><ol><li class="lvl2"><a href="#switch-1-thread-subscription-the-one-you-clicked">Switch 1: Thread subscription (the one you clicked)</a></li><li class="lvl2"><a href="#switch-2-repo-watching">Switch 2: Repo watching</a></li><li class="lvl2"><a href="#switch-3-global-notification-delivery-settings">Switch 3: Global notification delivery settings</a></li><li class="lvl2"><a href="#the-10-minute-durable-fix">The 10-minute durable fix</a></li><li class="lvl2"><a href="#if-email-is-genuinely-broken-not-just-noisy">If email is genuinely broken, not just noisy</a></li><li class="lvl2"><a href="#frequently-asked-questions">Frequently asked questions</a></li><li class="lvl3"><a href="#why-do-i-still-get-github-emails-after-unsubscribing">Why do I still get GitHub emails after unsubscribing?</a></li><li class="lvl3"><a href="#how-do-i-stop-emails-from-a-whole-repository">How do I stop emails from a whole repository?</a></li><li class="lvl3"><a href="#can-i-turn-off-github-emails-and-keep-web-notifications">Can I turn off GitHub emails and keep web notifications?</a></li><li class="lvl2"><a href="#skip-the-inbox-entirely">Skip the inbox entirely</a></li></ol></aside></div><!--/shell:grid-end-->
 </main>
 <footer class="sf">
   <div class="container sf-grid">

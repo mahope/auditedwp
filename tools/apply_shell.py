@@ -186,7 +186,11 @@ CANONICAL_OVERRIDES = {}
 
 # Hand-written titles where the automatic shortening would cut a sentence in half.
 TITLE_OVERRIDES = {
-    "/": "EUComply — free EU compliance scan for websites",
+    "/": "Free GDPR & EU compliance scan for any website | EUComply",
+    "/nis2-checklist/": "Free Interactive NIS2 Checklist: 24 Requirements",
+    "/blog/nis2-compliance-checklist-2026/": "NIS2 Compliance Checklist 2026: A 10-Step Guide",
+    "/devnotify/privacy/": "DevNotify Privacy Policy",
+    "/devnotify/terms/": "DevNotify Terms of Service",
     "/da/": "EUComply — gratis compliance-scan af websites",
     "/de/": "EUComply — kostenloser Compliance-Scan für Websites",
     "/fr/": "EUComply — scan de conformité gratuit pour sites web",
@@ -219,6 +223,16 @@ TITLE_OVERRIDES = {
 
 STOPWORDS = {"a", "an", "and", "or", "the", "in", "on", "to", "for", "of", "with", "vs", "your", "is",
              "after", "should", "at", "by", "from", "that", "this", "it", "as", "into", "und", "et", "für", "ohne"}
+
+ABBREVIATION_END = re.compile(r"\b(?:Art|Arts|No|Nr|vs|e\.g|i\.e|z\.B|bzw|inkl)\.$")
+
+# Pages whose visible headings are also published as structured data. Read from the page, so
+# the markup cannot say something the reader does not see.
+FAQ_HEADING_PAGES = {"/blog/best-free-gdpr-compliance-checkers-2026/",
+                     "/devnotify/guides/github-notifications-not-working-iphone/",
+                     "/devnotify/guides/gitlab-notifications-on-mac/",
+                     "/devnotify/guides/github-emails-after-unsubscribing/"}
+ITEM_LIST_PAGES = {"/blog/best-free-gdpr-compliance-checkers-2026/"}
 
 # Layouts. Wide pages get --w-wide from 1480px up; prose pages get the article column + TOC.
 WIDE = re.compile(r"^/(scan/|compare/|cmp-comparison/|regex/|vs/|pro/(dashboard|sample-report)/|gdpr-fine-calculator/"
@@ -1019,15 +1033,24 @@ def short_title(t: str, limit: int = 60) -> str:
 
 
 def short_desc(d: str, limit: int = 155) -> str:
+    """Shorten to whole sentences, or cut at a word and say so with "…".
+
+    A cut must never end in a full stop: it then reads as a finished sentence, and
+    nobody sees that the rest is gone. `seo_check.py` fails on the ellipsis, so a
+    page whose text does not fit gets a hand-written description instead.
+    """
     d = re.sub(r"\s+", " ", htmlmod.unescape(d)).strip()
     if len(d) <= limit:
         return d
-    idx = d.rfind(". ", 0, limit)
-    if idx >= 70:
-        return d[: idx + 1]
+    ends = [m.end() for m in re.finditer(r"[.!?](?= )", d[: limit + 1])
+            if m.end() >= 70 and not ABBREVIATION_END.search(d[: m.end()])]
+    if ends:
+        return d[: ends[-1]]
     cut = d[:limit]
-    cut = cut[: cut.rfind(" ")]
-    return cut.rstrip(" ,;:-–—") + "."
+    words = cut[: cut.rfind(" ")].split(" ")
+    while len(words) > 3 and words[-1].lower().strip(",;:-–—") in STOPWORDS | {""}:
+        words.pop()
+    return " ".join(words).rstrip(" .,;:-–—") + "…"
 
 
 def attr_escape(s: str) -> str:
@@ -1139,6 +1162,24 @@ def faq_from_details(body: str) -> list:
             items.append({"@type": "Question", "name": q,
                           "acceptedAnswer": {"@type": "Answer", "text": a[:1200]}})
     return items
+
+
+def faq_from_headings(body: str) -> list:
+    """Questions as h3 under the "Frequently asked questions" h2, answers as what follows."""
+    m = re.search(r'<h2\b[^>]*>\s*Frequently asked questions\s*</h2>(.*?)(?=<h2\b|<hr\b|<div\b|</article>)', body, re.S | re.I)
+    items = []
+    for q, a in re.findall(r"<h3\b[^>]*>(.*?)</h3>(.*?)(?=<h3\b|$)", m.group(1) if m else "", re.S | re.I):
+        answer = re.sub(r" (?=[.,;:?!)])", "", text_of(a))
+        if answer:
+            items.append({"@type": "Question", "name": text_of(q),
+                          "acceptedAnswer": {"@type": "Answer", "text": answer}})
+    return items
+
+
+def item_list_from_headings(body: str, canonical: str) -> list:
+    """The numbered reviews ("1. Name — verdict") as list items that link to their heading."""
+    return [{"@type": "ListItem", "position": int(n), "name": text_of(name), "url": f"{canonical}#{hid}"}
+            for hid, n, name in re.findall(r'<h3\b[^>]*\bid="([^"]+)"[^>]*>\s*(\d+)\.\s+(.*?)\s+—\s', body)]
 
 
 def ld_script(obj: dict, marker: str = "data-shell") -> str:
@@ -1271,6 +1312,12 @@ def seo_head(html: str, url: str, lang: str, rel: str) -> str:
                                                "query-input": "required name=search_term_string"}})
         if "Organization" not in types:
             blocks.append({"@context": "https://schema.org", "@id": ORIGIN + "/#org", **ORG})
+        if "WebApplication" not in types and 'class="scanform"' in body:
+            blocks.append({"@context": "https://schema.org", "@type": "WebApplication", "name": "EUComply scanner",
+                           "url": ORIGIN + core_path(lang, "scan/"), "applicationCategory": "SecurityApplication",
+                           "operatingSystem": "Web", "description": desc, "inLanguage": lang, "isAccessibleForFree": True,
+                           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+                           "author": AUTHOR, "publisher": {"@id": ORIGIN + "/#org"}})
     elif base == "/scan/":
         if "SoftwareApplication" not in types:
             blocks.append({"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "EUComply scanner",
@@ -1290,9 +1337,14 @@ def seo_head(html: str, url: str, lang: str, rel: str) -> str:
     if "WebPage" not in types and base not in ("/",) and not blocks:
         blocks.append({"@context": "https://schema.org", **web_page})
     if "FAQPage" not in types:
-        faq = faq_from_details(body)
+        faq = faq_from_headings(body) if url in FAQ_HEADING_PAGES else faq_from_details(body)
         if len(faq) >= 2:
             blocks.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": faq})
+    if url in ITEM_LIST_PAGES and "ItemList" not in types:
+        items = item_list_from_headings(body, canonical)
+        if items:
+            blocks.append({"@context": "https://schema.org", "@type": "ItemList", "name": title,
+                           "numberOfItems": len(items), "itemListElement": items})
     if blocks:
         head = head.rstrip() + "\n" + "\n".join(ld_script(b) for b in blocks) + "\n"
     if noindex:
