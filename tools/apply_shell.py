@@ -59,6 +59,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from seo_check import ABBREVIATION
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 PARTIALS = SITE / "_partials"
@@ -223,8 +225,6 @@ TITLE_OVERRIDES = {
 
 STOPWORDS = {"a", "an", "and", "or", "the", "in", "on", "to", "for", "of", "with", "vs", "your", "is",
              "after", "should", "at", "by", "from", "that", "this", "it", "as", "into", "und", "et", "für", "ohne"}
-
-ABBREVIATION_END = re.compile(r"\b(?:Art|Arts|No|Nr|vs|e\.g|i\.e|z\.B|bzw|inkl)\.$")
 
 # Pages whose visible headings are also published as structured data. Read from the page, so
 # the markup cannot say something the reader does not see.
@@ -1043,7 +1043,7 @@ def short_desc(d: str, limit: int = 155) -> str:
     if len(d) <= limit:
         return d
     ends = [m.end() for m in re.finditer(r"[.!?](?= )", d[: limit + 1])
-            if m.end() >= 70 and not ABBREVIATION_END.search(d[: m.end()])]
+            if m.end() >= 70 and not ABBREVIATION.search(d[: m.end()])]
     if ends:
         return d[: ends[-1]]
     cut = d[:limit]

@@ -8,7 +8,7 @@
 
 Besides the presence checks it fails on three things that look fine to a presence check:
 a description cut mid-sentence, two pages with the same title, and JSON-LD that does not
-parse or lacks its required parts.
+parse, lacks its required parts or carries a cut description.
 
 Exit code is the number of pages with findings (capped at 125).
 """
@@ -45,6 +45,7 @@ DANGLING = set("""
 """.split())
 ABBREVIATION = re.compile(r"\b(?:Art|Arts|No|Nr|vs|e\.g|i\.e|z\.B|bzw|inkl)\.$")
 SENTENCE_END = ".!?"
+CLOSERS = ")]\"'”’»"
 
 
 def cut_off(desc: str, longer: list | None = None) -> str | None:
@@ -62,6 +63,8 @@ def cut_off(desc: str, longer: list | None = None) -> str | None:
         o = re.sub(r"\s+", " ", other).strip()
         if o.startswith(stem) and o[len(stem):len(stem) + 1] not in ("", *SENTENCE_END):
             return "is the start of a longer summary"
+    if not d.rstrip(CLOSERS).endswith(tuple(SENTENCE_END)):
+        return "has no closing punctuation"
     return None
 
 
@@ -73,9 +76,10 @@ def ld_nodes(value) -> list:
     return []
 
 
-def check_json_ld(html: str) -> list:
+def check_json_ld(html: str, summaries: list | None = None) -> list:
+    """`summaries`: the page's own descriptions, to recognise a cut copy of one of them."""
     f = []
-    for raw in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html, re.S | re.I):
+    for raw in re.findall(r"""<script[^>]*type=["']?application/ld\+json["']?[^>]*>(.*?)</script>""", html, re.S | re.I):
         try:
             data = json.loads(raw)
         except ValueError as e:
@@ -88,6 +92,10 @@ def check_json_ld(html: str) -> list:
                 f.append("JSON-LD without @type")
         for node in ld_nodes(data):
             kind = node.get("@type")
+            if isinstance(node.get("description"), str):
+                why = cut_off(node["description"], summaries)
+                if why:
+                    f.append(f"JSON-LD description cut off: {why}")
             if kind == "FAQPage" and not node.get("mainEntity"):
                 f.append("FAQPage without questions")
             elif kind == "Question":
@@ -147,12 +155,12 @@ def check(html: str, url: str, all_pages: dict | None = None) -> list:
         f.append(f"description {len(d)} chars")
     elif len(d) < 50:
         f.append("description short")
+    others = [o for o in (meta(head, "property", "og:description"), meta(head, "name", "twitter:description")) if o]
     if d:
-        others = [meta(head, "property", "og:description"), meta(head, "name", "twitter:description")]
-        why = cut_off(d, [o for o in others if o])
+        why = cut_off(d, others)
         if why:
             f.append(f"description cut off: {why}")
-    f.extend(check_json_ld(html))
+    f.extend(check_json_ld(html, [d, *others] if d else others))
     c = re.search(r'<link\s+rel="canonical"\s+href="([^"]+)"', head)
     if not c:
         f.append("no canonical")
@@ -205,6 +213,17 @@ def check(html: str, url: str, all_pages: dict | None = None) -> list:
     return f
 
 
+def scan(pages: dict, hreflang_index: dict | None = None) -> dict:
+    """{url: findings} for every page: the checks per page, and the titles across them."""
+    twins = duplicate_titles(pages)
+    found = {}
+    for u, h in pages.items():
+        found[u] = check(h, u, hreflang_index)
+        if u in twins:
+            found[u].append("title shared with " + ", ".join(t.replace(ORIGIN, "") for t in twins[u]))
+    return found
+
+
 def local_pages():
     pages = {}
     for p in sorted(SITE.rglob("*.html")):
@@ -227,12 +246,13 @@ def selftest() -> int:
                 "Cookiesamtykke, privatlivspolitikker og NIS2, skrevet til.",
                 "Rechtliche Seiten, Tracker, Datenschutz-Links und.",
                 "HTTPS et HSTS, traceurs, liens de confidentialité sur les.",
-                "Compare UptimeRobot, Uptime Kuma, and a one-time …"):
+                "Compare UptimeRobot, Uptime Kuma, and a one-time …",
+                "GitHub Desktop shows zero notifications. Here"):
         cases.append((f"cut: {bad[-30:]}", cut_off(bad) is not None))
     longer = "Compare Uptime Kuma and a one-time desktop monitor for simple checks."
     cases.append(("cut: start of a longer summary", cut_off("Compare Uptime Kuma and a one-time desktop.", [longer]) is not None))
     for good in ("What the fines look like, and how to fix it.", "Unread count without logging out and in.",
-                 "Virker på alle platforme.", "Résultat en quelques secondes."):
+                 "Virker på alle platforme.", "Free for every site (no account needed.)", "Résultat en quelques secondes."):
         cases.append((f"whole: {good[-30:]}", cut_off(good) is None))
     cases.append(("whole: first sentence of a longer summary", cut_off("One sentence.", ["One sentence. And another."]) is None))
 
@@ -271,6 +291,32 @@ def selftest() -> int:
         ("ItemList misnumbered", bool(ld({**ctx, "@type": "ItemList", "itemListElement": items[1:]}))),
         ("ItemList numbered", ld({**ctx, "@type": "ItemList", "itemListElement": items}) == []),
     ]
+
+    # Whole pages through scan(), the way main() runs it: a check nobody calls finds nothing.
+    summary = "GitHub Desktop shows zero notifications. Here's what that means for your workflow."
+
+    def full(name, title="A sound page", desc=summary, block=None):
+        url = f"{ORIGIN}/{name}/"
+        block = block or json.dumps({**ctx, "@type": "Article", "description": summary})
+        og = {"title": title, "description": summary, "url": url, "image": f"{ORIGIN}/og.png", "type": "article"}
+        return url, (f'<html lang="en"><head><title>{title}</title><meta name="viewport" content="width=device-width">'
+                     f'<meta name="description" content="{desc}"><link rel="canonical" href="{url}">'
+                     + "".join(f'<meta property="og:{k}" content="{v}">' for k, v in og.items())
+                     + '<meta name="twitter:card" content="summary"><link rel="icon" href="/favicon.ico">'
+                     f"<script type='application/ld+json'>{block}</script></head><body><h1>{title}</h1></body></html>")
+
+    def found(*pages):
+        return list(scan(dict(pages)).values())
+    half = json.dumps({**ctx, "@type": "Article", "description": "GitHub Desktop shows zero notifications. Here"})
+    cases.append(("page: sound page has no findings", found(full("a")) == [[]]))
+    for name, faulty, expected in (
+            ("cut description", full("a", desc="Cookie consent setup, data processing agreements, and how to."), "description cut off"),
+            ("JSON-LD that does not parse", full("a", block="{bad}"), "JSON-LD does not parse"),
+            ("cut JSON-LD description", full("a", block=half), "JSON-LD description cut off: is the start of")):
+        [findings] = found(faulty)
+        cases.append((f"page: {name}", len(findings) == 1 and findings[0].startswith(expected)))
+    cases.append(("page: shared title on both pages", found(full("a"), full("b"), full("c", title="Another page"))
+                  == [["title shared with /b/"], ["title shared with /a/"], []]))
     failed = [name for name, passed in cases if not passed]
     for name in failed:
         print(f"SELFTEST FAILED  {name}")
@@ -294,11 +340,7 @@ def main():
         hreflang_index = {u: set(re.findall(r'hreflang="[^"]+"\s+href="([^"]+)"', h[: h.find("</head>")])) for u, h in pages.items()}
     bad = 0
     summary = Counter()
-    twins = duplicate_titles(pages)
-    for u, h in pages.items():
-        findings = check(h, u, hreflang_index)
-        if u in twins:
-            findings.append("title shared with " + ", ".join(t.replace(ORIGIN, "") for t in twins[u]))
+    for u, findings in scan(pages, hreflang_index).items():
         if findings:
             bad += 1
             summary.update(re.sub(r"(cut off|does not parse|shared with).*", r"\1",
