@@ -281,7 +281,7 @@ magento_body = """
 PAGES = {
     "bigcommerce-gdpr-compliance-guide": dict(
         title="BigCommerce GDPR Compliance Guide 2026: What Store Owners Actually Need",
-        desc="Complete GDPR compliance guide for BigCommerce store owners in 2026: cookie consent setup, privacy policy, DPAs, and how to check your store — without hiring a lawyer.",
+        desc="GDPR guide for BigCommerce store owners in 2026: cookie consent setup, privacy policy, DPAs, and how to check your store without hiring a lawyer.",
         ogdesc="Practical GDPR compliance for BigCommerce stores: consent setup, privacy policies, DPAs, and a free compliance scanner that works on any BigCommerce site.",
         h1="BigCommerce GDPR Compliance Guide 2026: What Store Owners Actually Need",
         toc=toc([("applies", "1. Does GDPR apply to BigCommerce stores?"),
@@ -295,7 +295,7 @@ PAGES = {
     ),
     "magento-gdpr-compliance-guide": dict(
         title="Magento & Adobe Commerce GDPR Compliance Guide 2026",
-        desc="GDPR compliance guide for Magento and Adobe Commerce stores in 2026: consent management, extensions and processors, data subject rights, security basics, and a free scanner.",
+        desc="GDPR guide for Magento and Adobe Commerce stores in 2026: consent management, extensions and processors, data subject rights, and security basics.",
         ogdesc="GDPR for Magento and Adobe Commerce: consent management, auditing extensions, data subject rights, security, and a free scanner that works on any Magento site.",
         h1="Magento &amp; Adobe Commerce GDPR Compliance Guide 2026",
         toc=toc([("applies", "1. Does GDPR apply to Magento stores?"),
