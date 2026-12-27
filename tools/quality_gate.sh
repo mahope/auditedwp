@@ -219,6 +219,7 @@ hdr "SEO"
 if [ -z "$PY" ]; then
   bad "SEO (ingen python >= 3.10 fundet)" 1
 else
+  run "tools/seo_check.py --selftest" "$PY" tools/seo_check.py --selftest
   printf '$ %s tools/seo_check.py --verbose\n' "$PY"
   seo_out="$("$PY" tools/seo_check.py --verbose 2>&1)"
   seo_rc=$?
