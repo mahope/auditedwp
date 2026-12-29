@@ -1,17 +1,19 @@
 // DeskUptime Redirect Chain Tracer — traces every hop from URL to final destination.
 // Uses the same engine approach as quickcheck: plain HTTP, no CMS assumptions.
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-};
+import { assertPublicTarget } from '../shared/scan-engine.js';
+import { corsFor, refuseOtherSites, refuseOverLimit, HELPER_MAX_REDIRECTS } from '../shared/deskuptime-helpers.js';
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    const refused = refuseOtherSites(request);
+    if (refused) return refused;
+    const CORS = corsFor(request);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
     }
+    const limited = await refuseOverLimit(request, env);
+    if (limited) return limited;
     const url = new URL(request.url);
     const target = url.searchParams.get('url');
 
@@ -27,11 +29,14 @@ export default {
     const started = Date.now();
 
     try {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < HELPER_MAX_REDIRECTS; i++) {
+        // Same guard as safeFetch(), hop by hop, because each hop is reported.
+        const checked = await assertPublicTarget(current, undefined, { strictDns: true });
         const hopStart = Date.now();
         // Manual redirect following so each hop is visible
-        const resp = await fetch(current, {
+        const resp = await fetch(checked.toString(), {
           redirect: 'manual',
+          signal: AbortSignal.timeout(12_000),
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DeskuptimeTrace/1.0)' },
         });
         const hop = {
@@ -51,7 +56,7 @@ export default {
         if (!hop.redirectTo) break;
         current = hop.redirectTo;
       }
-      if (hops.length === 10 && hops[hops.length - 1].redirectTo) {
+      if (hops.length === HELPER_MAX_REDIRECTS && hops[hops.length - 1].redirectTo) {
         hops.push({ step: 11, note: 'Redirect limit reached (10 hops) — possible loop.' });
       }
     } catch (e) {

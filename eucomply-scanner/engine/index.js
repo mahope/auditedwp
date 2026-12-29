@@ -621,24 +621,27 @@ export function isPublicIPv6(address) {
   // ::/96 "IPv4-compatible" (::a.b.c.d) is deprecated and reserved; it is
   // never a legitimate public destination and is a known loopback shorthand.
   if (isZeroPrefix && g[5] === 0) return false;
-  // ::/128 handled above; 64:ff9b::/96 NAT64 and 64:ff9b:1::/48 map IPv4 — a
-  // private v4 stays private through them, so validate the embedded address.
+  // 64:ff9b:1::/48 is NAT64 for local use only, never a public destination.
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 1) return false;
+  // ::/128 handled above; 64:ff9b::/96 NAT64 maps IPv4 — a private v4 stays
+  // private through it, so validate the embedded address.
   if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
-    return isPublicIPv4((last >> 8) & 0xff, last & 0xff, (g[6] >> 8) & 0xff, g[6] & 0xff);
+    return isPublicIPv4((g[6] >> 8) & 0xff, g[6] & 0xff, (last >> 8) & 0xff, last & 0xff);
   }
   // IPv4-mapped (::ffff:0:0/96) and IPv4-compatible (::a.b.c.d) — unwrap.
   if (isZeroPrefix && g[5] === 0xffff) {
     return isPublicIPv4((g[6] >> 8) & 0xff, g[6] & 0xff, (last >> 8) & 0xff, last & 0xff);
   }
+  // ::ffff:0:a.b.c.d (IPv4-translated) is obsolete and never a public website.
+  if (g.slice(0, 4).every(v => v === 0) && g[4] === 0xffff && g[5] === 0) return false;
   // 6to4 (2002::/16) embeds the v4 address in the next 32 bits.
   if (g[0] === 0x2002) {
     return isPublicIPv4((g[1] >> 8) & 0xff, g[1] & 0xff, (g[2] >> 8) & 0xff, g[2] & 0xff);
   }
-  // Teredo (2001:0000::/32) — server/client IPv4 in the last 32 bits.
-  if (g[0] === 0x2001 && g[1] === 0x0000) {
-    return isPublicIPv4((g[6] >> 8) & 0xff, g[6] & 0xff, (last >> 8) & 0xff, last & 0xff);
-  }
-  if (g[0] === 0xfe80) return false;                 // fe80::/10  link-local
+  // Teredo (2001:0000::/32) tunnels to an obfuscated IPv4 client. No website
+  // lives there, so refuse it instead of decoding it.
+  if (g[0] === 0x2001 && g[1] === 0x0000) return false;
+  if ((g[0] & 0xff80) === 0xfe80) return false;       // fe80::/10 link-local + fec0::/10 site-local
   if ((g[0] & 0xfe00) === 0xfc00) return false;       // fc00::/7   unique local
   if ((g[0] & 0xff00) === 0xff00) return false;   // ff00::/8   multicast
   if (g[0] === 0x2001 && g[1] === 0x0db8) return false; // 2001:db8::/32 documentation
@@ -657,7 +660,7 @@ const BLOCKED_HOSTS = new Set([
 
 export function isPublicHostname(hostname) {
   const raw = String(hostname || "").toLowerCase();
-  const h = raw.replace(/\.$/, "");
+  const h = raw.replace(/\.+$/, "");
   if (!h) return false;
   if (BLOCKED_HOSTS.has(h) || BLOCKED_HOST_SUFFIXES.some(sfx => h.endsWith(sfx))) return false;
   // IPv6 literal — may arrive with the URL parser's surrounding brackets.
@@ -687,46 +690,43 @@ export function isPublicHostname(hostname) {
  *
  * Fails OPEN when the resolver itself is unavailable: the request is still sent,
  * because otherwise an outage of the resolver would take the whole scanner down.
- * Fail-closed on an explicit private answer.
+ * With `strictDns` it is refused instead. Fail-closed on an explicit private answer.
  */
 const DNS_CACHE = new Map();
 const DNS_CACHE_MAX = 200;
 const DNS_TTL_MS = 60_000;
 
-async function dnsResolvesPrivate(hostname) {
+function isPrivateRecord({ type, data }) {
+  const address = String(data || "");
+  if (type === 1 && /^\d{1,3}(\.\d{1,3}){3}$/.test(address)) return !isPublicIPv4(...address.split(".").map(Number));
+  return type === 28 && address.includes(":") && !isPublicIPv6(address);
+}
+
+/** "private", "public" or "unknown" (no usable answer from the resolver). */
+async function dnsVerdict(hostname, strict) {
   const now = Date.now();
   const hit = DNS_CACHE.get(hostname);
-  if (hit && now - hit.at < DNS_TTL_MS) return hit.private;
+  if (hit && now - hit.at < DNS_TTL_MS && !(strict && hit.verdict === "unknown")) return hit.verdict;
 
-  let priv = false;
-  try {
-    const types = ["A", "AAAA"];
-    const results = await Promise.all(types.map(async (type) => {
+  // Judged one by one: whoever owns the domain can delay one answer, and that
+  // must not hide a private address in the other.
+  const verdicts = await Promise.all(["A", "AAAA"].map(async (type) => {
+    try {
       const r = await fetch(
         `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=${type}`,
         { headers: { Accept: "application/dns-json" }, signal: AbortSignal.timeout(3000) },
       );
-      if (!r.ok) return null;
-      return await r.json();
-    }));
-    for (const answer of results) {
-      if (!answer || answer.Status !== 0 || !Array.isArray(answer.Answer)) continue;
-      for (const a of answer.Answer) {
-        const data = String(a.data || "");
-        if (a.type === 1 && /^\d{1,3}(\.\d{1,3}){3}$/.test(data)) {
-          const [x, y, z, w] = data.split(".").map(Number);
-          if (!isPublicIPv4(x, y, z, w)) { priv = true; break; }
-        } else if (a.type === 28 && data.includes(":")) {
-          if (!isPublicIPv6(data)) { priv = true; break; }
-        }
-      }
-      if (priv) break;
-    }
-  } catch { /* resolver unavailable — fail open, see doc comment */ }
+      const answer = r.ok ? await r.json() : null;
+      // 0 is an answer, 3 is "no such name". The rest are resolver failures.
+      if (!answer || (answer.Status !== 0 && answer.Status !== 3)) return "unknown";
+      return (answer.Answer || []).some(isPrivateRecord) ? "private" : "public";
+    } catch { return "unknown"; }
+  }));
+  const verdict = ["private", "unknown", "public"].find(v => verdicts.includes(v));
 
   if (DNS_CACHE.size >= DNS_CACHE_MAX) DNS_CACHE.clear();
-  DNS_CACHE.set(hostname, { private: priv, at: now });
-  return priv;
+  DNS_CACHE.set(hostname, { verdict, at: now });
+  return verdict;
 }
 
 /** True when the host is a bare IP literal (so no DNS lookup is useful). */
@@ -740,7 +740,7 @@ function isIpLiteral(hostname) {
  * supplied URL AND for every redirect hop, so a public host cannot bounce us
  * into a private network or the cloud metadata endpoint.
  */
-export async function assertPublicTarget(rawUrl, base) {
+export async function assertPublicTarget(rawUrl, base, { strictDns = false } = {}) {
   let u;
   try {
     u = base ? new URL(rawUrl, base) : new URL(rawUrl);
@@ -751,8 +751,14 @@ export async function assertPublicTarget(rawUrl, base) {
   if (!isPublicHostname(u.hostname)) {
     throw new Error("That address is not a public website, so it cannot be scanned.");
   }
-  if (!isIpLiteral(u.hostname) && await dnsResolvesPrivate(u.hostname)) {
-    throw new Error("That domain resolves to a private address, so it cannot be scanned.");
+  if (!isIpLiteral(u.hostname)) {
+    const verdict = await dnsVerdict(u.hostname, strictDns);
+    if (verdict === "private") {
+      throw new Error("That domain resolves to a private address, so it cannot be scanned.");
+    }
+    if (verdict === "unknown" && strictDns) {
+      throw new Error("That domain could not be looked up, so it was not checked. Please try again.");
+    }
   }
   return u;
 }
@@ -775,23 +781,27 @@ export function normalizeUrl(raw) {
  * redirect can steer the request at a private or link-local address.
  * Never lets the runtime follow a redirect on its own.
  */
-export async function safeFetch(rawUrl, { headers = {}, timeout = 12_000, maxRedirects = MAX_REDIRECTS } = {}) {
-  let current = await assertPublicTarget(rawUrl);
+export async function safeFetch(rawUrl, { method = "GET", headers = {}, timeout = 12_000, maxRedirects = MAX_REDIRECTS, strictDns = false } = {}) {
+  let current = await assertPublicTarget(rawUrl, undefined, { strictDns });
   const chain = [];
+  let fetchMs = 0; // time spent on the site itself, without our DNS lookups
   for (let hop = 0; hop <= maxRedirects; hop++) {
+    const started = Date.now();
     const resp = await fetch(current.toString(), {
+      method,
       headers,
       redirect: "manual",
       signal: AbortSignal.timeout(timeout),
     });
+    fetchMs += Date.now() - started;
     const status = resp.status;
     const isRedirect = status >= 300 && status < 400 && resp.headers.get("location");
-    if (!isRedirect) return { resp, url: current.toString(), chain };
+    if (!isRedirect) return { resp, url: current.toString(), chain, fetchMs };
 
     if (hop === maxRedirects) {
       throw new Error(`The site redirected more than ${maxRedirects} times.`);
     }
-    const next = await assertPublicTarget(resp.headers.get("location"), current.toString());
+    const next = await assertPublicTarget(resp.headers.get("location"), current.toString(), { strictDns });
     chain.push({ from: current.toString(), to: next.toString(), status });
     current = next;
   }

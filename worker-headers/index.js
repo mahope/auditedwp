@@ -1,11 +1,8 @@
 // DeskUptime Security Headers Checker — fetches a URL and reports security-relevant response headers.
 // Same engine approach as quickcheck/redirect-trace: plain HTTP, no CMS assumptions.
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-};
+import { safeFetch } from '../shared/scan-engine.js';
+import { corsFor, refuseOtherSites, refuseOverLimit, HELPER_MAX_REDIRECTS } from '../shared/deskuptime-helpers.js';
 
 const CHECKED = [
   'strict-transport-security',
@@ -19,10 +16,15 @@ const CHECKED = [
 ];
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    const refused = refuseOtherSites(request);
+    if (refused) return refused;
+    const CORS = corsFor(request);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
     }
+    const limited = await refuseOverLimit(request, env);
+    if (limited) return limited;
     const url = new URL(request.url);
     const target = url.searchParams.get('url');
 
@@ -34,9 +36,9 @@ export default {
       { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
     try {
-      const started = Date.now();
-      const resp = await fetch(target, {
-        redirect: 'follow',
+      const { resp, url: finalUrl, fetchMs } = await safeFetch(target, {
+        maxRedirects: HELPER_MAX_REDIRECTS,
+        strictDns: true,
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DeskuptimeHeaders/1.0)' },
       });
       const headers = {};
@@ -46,11 +48,11 @@ export default {
       }
       const present = Object.keys(headers).filter(h => h !== 'x-xss-protection');
       return new Response(JSON.stringify({
-        url: resp.url || target,
+        url: finalUrl,
         checkedAt: new Date().toISOString(),
-        responseMs: Date.now() - started,
+        responseMs: fetchMs,
         finalStatus: resp.status,
-        https: (resp.url || target).startsWith('https://'),
+        https: finalUrl.startsWith('https://'),
         headers,
         score: present.length,
         maxScore: 7,
