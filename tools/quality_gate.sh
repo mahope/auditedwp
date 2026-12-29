@@ -134,7 +134,7 @@ done
 hdr "JavaScript-syntaks"
 js_fail=0
 js_count=0
-js_list="$(find shared worker-scan worker-watch chrome-ext tools eucomply-scanner cli -name '*.js' -o -name '*.mjs' 2>/dev/null | grep -v node_modules | sort)"
+js_list="$(find shared worker-scan worker-watch worker-headers worker-quickcheck worker-redirect-trace chrome-ext tools eucomply-scanner cli -name '*.js' -o -name '*.mjs' 2>/dev/null | grep -v node_modules | sort)"
 for f in $js_list; do
   js_count=$((js_count + 1))
   printf '$ node --check %s\n' "$f"
@@ -162,6 +162,7 @@ run "tools/build_public_tree.py" "$PY" tools/build_public_tree.py --quiet
 # ----------------------------------------------------------- 5. repoets tests
 hdr "Repo-tests"
 run "tools/test_worker_security.mjs" node tools/test_worker_security.mjs
+run "tools/test_deskuptime_workers.mjs" node tools/test_deskuptime_workers.mjs
 run "tools/test_engine_parity.mjs" node tools/test_engine_parity.mjs
 run "tools/test_license_verdicts.php" php tools/test_license_verdicts.php
 run "tools/test_pro_documents.php" php tools/test_pro_documents.php

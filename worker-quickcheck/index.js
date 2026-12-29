@@ -1,19 +1,42 @@
 // DeskUptime Quick Check — live demo worker
 // Checks any URL: HTTP status, response time, redirect, HTTPS
+import { safeFetch, assertPublicTarget } from '../shared/scan-engine.js';
+import { corsFor, refuseOtherSites, refuseOverLimit, HELPER_MAX_REDIRECTS } from '../shared/deskuptime-helpers.js';
+
+const HASH_MAX_MB = 5;
+
+/** Like resp.text(), but gives up on a page that is too large instead of reading on. */
+async function readPage(resp) {
+  if (!resp.body) return '';
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.length;
+    if (bytes > HASH_MAX_MB * 1024 * 1024) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`That page is larger than ${HASH_MAX_MB} MB, so it cannot be fingerprinted here.`);
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    const refused = refuseOtherSites(request);
+    if (refused) return refused;
     const url = new URL(request.url);
 
-    // CORS for all origins (landing page on any domain)
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    };
+    const corsHeaders = corsFor(request);
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
+    const limited = await refuseOverLimit(request, env);
+    if (limited) return limited;
 
     const target0 = url.searchParams.get('url');
 
@@ -29,16 +52,18 @@ export default {
 
       try {
         const startH = Date.now();
-        const resp = await fetch(target, {
-          redirect: 'follow',
+        const { resp, url: finalUrl } = await safeFetch(target, {
+          maxRedirects: HELPER_MAX_REDIRECTS,
+          strictDns: true,
+          timeout: 30_000, // also covers reading the body below
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DeskuptimeHash/1.0)' },
         });
-        const body = await resp.text();
+        const body = await readPage(resp);
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
         const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
         return new Response(JSON.stringify({
           url: target,
-          finalUrl: resp.url,
+          finalUrl,
           status: resp.status,
           checkedAt: new Date().toISOString(),
           responseMs: Date.now() - startH,
@@ -82,17 +107,18 @@ export default {
     };
 
     try {
-      const resp = await fetch(target, {
+      const { resp, url: finalUrl, chain, fetchMs } = await safeFetch(target, {
         method: 'HEAD',
-        redirect: 'follow',
+        maxRedirects: HELPER_MAX_REDIRECTS,
+        strictDns: true,
         headers: { 'User-Agent': 'DeskuptimeQuickCheck/1.0' },
       });
 
-      result.responseMs = Date.now() - start;
+      result.responseMs = fetchMs;
       result.status = resp.status;
       result.statusText = resp.statusText;
-      result.redirected = resp.redirected;
-      result.finalUrl = resp.url;
+      result.redirected = chain.length > 0;
+      result.finalUrl = finalUrl;
 
       // Relevant response headers
       const interesting = ['server', 'content-type', 'content-length', 'x-frame-options',
@@ -112,10 +138,11 @@ export default {
     // renewals within minutes.
     if (target.startsWith('https://')) {
       try {
-        const host = new URL(target).hostname;
+        // Throws for a private name, which must not be passed on to the log.
+        const host = (await assertPublicTarget(target, undefined, { strictDns: true })).hostname;
         const cr = await fetch(
           `https://api.certspotter.com/v1/issuances?domain=${encodeURIComponent(host)}&include_subdomains=false&exclude_expired=true`,
-          { headers: { 'User-Agent': 'DeskuptimeQuickCheck/1.0' } }
+          { headers: { 'User-Agent': 'DeskuptimeQuickCheck/1.0' }, signal: AbortSignal.timeout(10_000) }
         );
         if (cr.ok) {
           const entries = await cr.json();

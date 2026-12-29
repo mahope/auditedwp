@@ -58,6 +58,16 @@ const PRIVATE_TARGETS = [
   "https://[fe80::1]/",
   "https://[::ffff:127.0.0.1]/",
   "https://[64:ff9b::7f00:1]/",
+  // NAT64 med en adresse, der ikke er spærret, hvis dens to halvdele byttes om.
+  "https://[64:ff9b::a01:203]/",
+  "https://[64:ff9b::c0a8:101]/",
+  "https://[64:ff9b:1::808:808]/",
+  "https://[fe90::1]/",
+  "https://[febf::1]/",
+  "https://[fec0::1]/",
+  "https://[::ffff:0:a00:1]/",
+  "https://[2001:0:1:1:1:1:80ff:fffe]/",
+  "https://localhost../",
   "https://[2002:7f00:1::1]/",
   "http://127.0.0.1/",
   "https://0.0.0.0/",
@@ -70,6 +80,34 @@ const PRIVATE_TARGETS = [
  * ekspanderer dem: "0x7f.0.0.1" bliver 127.0.0.1 og "1.2.3" bliver 1.2.0.3.
  */
 const SHORTHAND_HOSTS = ["127.1", "1.2.3", "10.0.0.1.1", "0x7f.0.0.1", "2130706433", "0177.0.0.1", "localhost", "[::1]"];
+
+await test("ét privat DNS-svar afviser, også når det andet opslag fejler; intet svar slipper igennem", async () => {
+  const saved = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const q = new URL(String(input)).searchParams;
+    const privat = { "A en.example": [1, "10.0.0.7"], "AAAA to.example": [28, "fd00::1"] }[`${q.get("type")} ${q.get("name")}`];
+    if (!privat) throw new DOMException("timed out", "TimeoutError");
+    return Response.json({ Status: 0, Answer: [{ type: privat[0], data: privat[1] }] });
+  };
+  try {
+    for (const [name, engine] of Object.entries(ENGINES)) {
+      for (const host of ["en", "to"]) {
+        await assert.rejects(() => engine.assertPublicTarget(`https://${host}.example/`), /private address/, `${name}: ${host}`);
+      }
+      // Scanneren må ikke gå ned, fordi opslagstjenesten er nede. Den strenge form afviser.
+      await engine.assertPublicTarget("https://tavs.example/");
+      await assert.rejects(() => engine.assertPublicTarget("https://tavs.example/", undefined, { strictDns: true }), /could not be looked up/, name);
+    }
+  } finally { globalThis.fetch = saved; }
+});
+
+await test("offentlige IPv6-adresser afvises ikke", () => {
+  for (const [name, engine] of Object.entries(ENGINES)) {
+    for (const ip of ["2606:4700::1111", "2001:4860:4860::8888", "64:ff9b::808:808"]) {
+      assert.equal(engine.isPublicIPv6(ip), true, `${name}: ${ip}`);
+    }
+  }
+});
 
 const NORMALIZE_CASES = [
   ["example.com", "https://example.com"],
