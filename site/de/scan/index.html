@@ -122,7 +122,7 @@
 
     <div class="monitor">
       <h3>Diese Website jeden Morgen erneut prüfen</h3>
-      <p class="scan-hint">Registrieren Sie <strong id="mon-host"></strong>, und Sie erhalten eine E-Mail, wenn der Gesamt-Score fällt. Kostenlos, solange der Überwachungsdienst im Test ist; Ihre Adresse wird dafür und für nichts anderes verwendet.</p>
+      <p class="scan-hint">Registrieren Sie <strong id="mon-host"></strong> für eine tägliche Prüfung. E-Mail-Benachrichtigungen sind abgeschaltet, solange der Dienst im Test ist. Er ist kostenlos; Ihre Adresse wird dafür und für nichts anderes verwendet.</p>
       <form id="mon-form" data-keep>
         <input type="email" id="mon-email" placeholder="sie@firma.de" required aria-label="E-Mail-Adresse" autocomplete="email">
         <button class="btn" type="submit" id="mon-btn">Tägliche Prüfung starten</button>
@@ -160,6 +160,7 @@
     copied: 'Link kopiert', copy: 'Link zu diesem Ergebnis kopieren',
     registering: 'Wird registriert…', start: 'Tägliche Prüfung starten', running: 'Tägliche Prüfung läuft',
     first: 'Führen Sie zuerst einen Scan durch und registrieren Sie dann die Website.', regfail: 'Registrierung fehlgeschlagen. Versuchen Sie es noch einmal.',
+    monitored: 'Diese Website wird bereits überwacht. Haben Sie sie selbst registriert, geben Sie dieselbe E-Mail-Adresse ein und klicken Sie unten auf Stoppen.',
     unsubhint: 'Geben Sie die E-Mail-Adresse ein, mit der Sie sich registriert haben, und klicken Sie erneut.'
   };
   var form = document.getElementById('scan-form');
@@ -303,7 +304,7 @@
         monMsg.className = 'msg ok'; monMsg.textContent = d.message || (target + ' wird jetzt täglich geprüft.');
         monBtn.textContent = T.running; document.getElementById('mon-unsub').hidden = false;
       } else {
-        monMsg.className = 'msg err'; monMsg.textContent = d.error || T.regfail;
+        monMsg.className = 'msg err'; monMsg.textContent = d.ownerTokenRequired ? T.monitored : (d.error || T.regfail);
         monBtn.disabled = false; monBtn.textContent = T.start;
         if (d.ownerTokenRequired) document.getElementById('mon-unsub').hidden = false;
       }

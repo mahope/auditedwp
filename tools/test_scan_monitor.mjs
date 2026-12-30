@@ -45,11 +45,23 @@ function open(page, replies) {
   return { get, sent, register: () => get("mon-form").on.submit(event), stop: () => get("mon-unsub-link").on.click(event) };
 }
 
-for (const page of ["scan", "da/scan", "de/scan", "fr/scan"]) {
+const MONITORED = {
+  "scan": 'This site is already monitored. If you registered it, enter the same email address and click stop below.',
+  "da/scan": 'Sitet overvåges allerede. Har du selv tilmeldt det, så skriv samme e-mailadresse og klik på stop herunder.',
+  "de/scan": 'Diese Website wird bereits überwacht. Haben Sie sie selbst registriert, geben Sie dieselbe E-Mail-Adresse ein und klicken Sie unten auf Stoppen.',
+  "fr/scan": 'Ce site est déjà surveillé. Si vous l’avez enregistré vous-même, saisissez la même adresse e-mail et cliquez ci-dessous pour arrêter.',
+};
+
+for (const page of Object.keys(MONITORED)) {
+  await test(`${page}: the page promises no email while alerts are off`, () => {
+    const html = readFileSync(new URL(`../site/${page}/index.html`, import.meta.url), "utf8");
+    assert.ok(!/you get an email|du får en e-mail|Sie erhalten eine E-Mail|vous recevrez un e-mail/.test(html), "an email is still promised");
+  });
   await test(`${page}: an already monitored site can be stopped from the page`, async () => {
     const p = open(page, [[409, { error: "already monitored", ownerTokenRequired: true }], [200, { ok: true, message: "stopped" }]]);
     await p.register();
     assert.equal(p.get("mon-unsub").hidden, false, "the stop link stays hidden");
+    assert.equal(p.get("mon-msg").textContent, MONITORED[page], "the visitor is sent looking for a code");
     await p.stop();
     assert.deepEqual(p.sent[1], { path: "/unregister", body: { url: "site.example", email: "owner@shop.example" } });
     assert.equal(p.get("mon-msg").textContent, "stopped");

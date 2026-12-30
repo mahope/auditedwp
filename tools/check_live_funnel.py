@@ -72,6 +72,7 @@ Kør:
 
 import json
 import os
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -148,7 +149,6 @@ def run_local_engine(target, node_bin):
         "  process.stdout.write(JSON.stringify(out));"
         "}).catch(e => { process.stderr.write(String(e && e.message || e)); process.exit(3); });"
     )
-    import subprocess
     proc = subprocess.run(
         [node_bin, "--input-type=module", "-e", code,
          ENGINE, target, ",".join(CHECKS)],

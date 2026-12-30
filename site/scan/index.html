@@ -122,7 +122,7 @@
 
     <div class="monitor">
       <h3>Check this site again every morning</h3>
-      <p class="scan-hint">Register <strong id="mon-host"></strong> and you get an email when the overall score drops. Free while the monitoring service is in test; your address is used for this and nothing else.</p>
+      <p class="scan-hint">Register <strong id="mon-host"></strong> for a daily check. Email alerts are switched off while the service is in test. It is free; your address is used for this and nothing else.</p>
       <form id="mon-form" data-keep>
         <input type="email" id="mon-email" placeholder="you@company.com" required aria-label="Email address" autocomplete="email">
         <button class="btn" type="submit" id="mon-btn">Start daily checks</button>
@@ -163,6 +163,7 @@
     copied: 'Link copied', copy: 'Copy link to this result',
     registering: 'Registering…', start: 'Start daily checks', running: 'Daily checks running',
     first: 'Run a scan first, then register the site.', regfail: 'Registration failed. Try again.',
+    monitored: 'This site is already monitored. If you registered it, enter the same email address and click stop below.',
     unsubhint: 'Enter the email you registered with, then click again.'
   };
   var form = document.getElementById('scan-form');
@@ -322,7 +323,7 @@
         monMsg.className = 'msg ok'; monMsg.textContent = d.message || (target + ' is now checked daily.');
         monBtn.textContent = T.running; document.getElementById('mon-unsub').hidden = false;
       } else {
-        monMsg.className = 'msg err'; monMsg.textContent = d.error || T.regfail;
+        monMsg.className = 'msg err'; monMsg.textContent = d.ownerTokenRequired ? T.monitored : (d.error || T.regfail);
         monBtn.disabled = false; monBtn.textContent = T.start;
         if (d.ownerTokenRequired) document.getElementById('mon-unsub').hidden = false;
       }
