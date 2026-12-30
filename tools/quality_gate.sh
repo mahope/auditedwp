@@ -545,6 +545,7 @@ run "tools/check_analytics.py --selftest" "$PY" tools/check_analytics.py --selft
 # håndlavet DOM: navnene skal være dem historikken er importeret under, og filen
 # må aldrig kaste, heller ikke når Umami er blokeret.
 run "tools/test_site_events.mjs" node tools/test_site_events.mjs
+run "tools/test_scan_monitor.mjs" node tools/test_scan_monitor.mjs
 
 # ------------------------------------------------------------------ fejlvej
 # En besøgende der skriver et domæne med en tastefejl fik motorens egen

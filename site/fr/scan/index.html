@@ -305,6 +305,7 @@
       } else {
         monMsg.className = 'msg err'; monMsg.textContent = d.error || T.regfail;
         monBtn.disabled = false; monBtn.textContent = T.start;
+        if (d.ownerTokenRequired) document.getElementById('mon-unsub').hidden = false;
       }
     } catch (ex) {
       monMsg.className = 'msg err'; monMsg.textContent = T.network;
