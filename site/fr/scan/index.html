@@ -122,7 +122,7 @@
 
     <div class="monitor">
       <h3>Revérifier ce site chaque matin</h3>
-      <p class="scan-hint">Enregistrez <strong id="mon-host"></strong> et vous recevrez un e-mail lorsque le score global baisse. Gratuit tant que le service de surveillance est en phase de test ; votre adresse ne sert qu’à cela.</p>
+      <p class="scan-hint">Enregistrez <strong id="mon-host"></strong> pour une vérification quotidienne. Les alertes par e-mail sont désactivées tant que le service est en phase de test. C’est gratuit ; votre adresse ne sert qu’à cela.</p>
       <form id="mon-form" data-keep>
         <input type="email" id="mon-email" placeholder="vous@entreprise.com" required aria-label="Adresse e-mail" autocomplete="email">
         <button class="btn" type="submit" id="mon-btn">Démarrer les vérifications quotidiennes</button>
@@ -160,6 +160,7 @@
     copied: 'Lien copié', copy: 'Copier le lien vers ce résultat',
     registering: 'Enregistrement…', start: 'Démarrer les vérifications quotidiennes', running: 'Vérifications quotidiennes actives',
     first: 'Lancez d’abord un scan, puis enregistrez le site.', regfail: 'L’enregistrement a échoué. Réessayez.',
+    monitored: 'Ce site est déjà surveillé. Si vous l’avez enregistré vous-même, saisissez la même adresse e-mail et cliquez ci-dessous pour arrêter.',
     unsubhint: 'Saisissez l’adresse e-mail utilisée lors de l’enregistrement, puis cliquez à nouveau.'
   };
   var form = document.getElementById('scan-form');
@@ -303,7 +304,7 @@
         monMsg.className = 'msg ok'; monMsg.textContent = d.message || (target + ' est désormais vérifié chaque jour.');
         monBtn.textContent = T.running; document.getElementById('mon-unsub').hidden = false;
       } else {
-        monMsg.className = 'msg err'; monMsg.textContent = d.error || T.regfail;
+        monMsg.className = 'msg err'; monMsg.textContent = d.ownerTokenRequired ? T.monitored : (d.error || T.regfail);
         monBtn.disabled = false; monBtn.textContent = T.start;
         if (d.ownerTokenRequired) document.getElementById('mon-unsub').hidden = false;
       }

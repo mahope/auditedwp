@@ -122,7 +122,7 @@
 
     <div class="monitor">
       <h3>Tjek dette site igen hver morgen</h3>
-      <p class="scan-hint">Tilmeld <strong id="mon-host"></strong>, og du får en e-mail, når den samlede score falder. Gratis, mens overvågningstjenesten er i test; din adresse bruges til dette og intet andet.</p>
+      <p class="scan-hint">Tilmeld <strong id="mon-host"></strong> til et dagligt tjek. E-mailadvarsler er slået fra, mens tjenesten er i test. Det er gratis; din adresse bruges til dette og intet andet.</p>
       <form id="mon-form" data-keep>
         <input type="email" id="mon-email" placeholder="dig@firma.dk" required aria-label="E-mailadresse" autocomplete="email">
         <button class="btn" type="submit" id="mon-btn">Start daglige tjek</button>
@@ -163,6 +163,7 @@
     copied: 'Link kopieret', copy: 'Kopiér link til dette resultat',
     registering: 'Tilmelder…', start: 'Start daglige tjek', running: 'Daglige tjek kører',
     first: 'Kør en scanning først, og tilmeld derefter sitet.', regfail: 'Tilmeldingen mislykkedes. Prøv igen.',
+    monitored: 'Sitet overvåges allerede. Har du selv tilmeldt det, så skriv samme e-mailadresse og klik på stop herunder.',
     unsubhint: 'Indtast den e-mailadresse, du tilmeldte dig med, og klik igen.'
   };
   var form = document.getElementById('scan-form');
@@ -318,7 +319,7 @@
         monMsg.className = 'msg ok'; monMsg.textContent = d.message || (target + ' tjekkes nu dagligt.');
         monBtn.textContent = T.running; document.getElementById('mon-unsub').hidden = false;
       } else {
-        monMsg.className = 'msg err'; monMsg.textContent = d.error || T.regfail;
+        monMsg.className = 'msg err'; monMsg.textContent = d.ownerTokenRequired ? T.monitored : (d.error || T.regfail);
         monBtn.disabled = false; monBtn.textContent = T.start;
         if (d.ownerTokenRequired) document.getElementById('mon-unsub').hidden = false;
       }
